@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Register - Sumber Lancar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/responsive.css" />
-  <!-- Transisi halus login <-> register (aturan namanya ada di css/responsive.css) -->
+
   <style>@view-transition { navigation: auto; }</style>
   <script src="js/config.js"></script>
   <script src="js/api.js?v=20261117"></script>
@@ -38,7 +39,6 @@
 
         <h1 class="auth-title">Daftar Akun</h1>
 
-        <!-- Pendaftaran selalu membuat akun pelanggan. -->
         <form id="register-form" action="#" novalidate>
           <p class="auth-msg" id="auth-msg" role="alert" hidden></p>
           <div class="auth-field">
@@ -49,6 +49,7 @@
                      maxlength="50" autocapitalize="none" spellcheck="false" required />
             </div>
             <p class="auth-field__error" id="username-error" hidden></p>
+            <p class="auth-field__status" id="username-status" role="status" aria-live="polite" hidden></p>
           </div>
 
           <div class="auth-field">
@@ -65,7 +66,7 @@
             <label class="auth-field__label" for="password">Password</label>
             <div class="auth-input">
               <img src="assets/icons/lock.svg" alt="" width="24" height="24" />
-              <input id="password" name="password" type="password" autocomplete="new-password" required />
+              <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required />
             </div>
             <p class="auth-field__error" id="password-error" hidden></p>
           </div>
@@ -74,7 +75,7 @@
             <label class="auth-field__label" for="password2">Ulangi Password</label>
             <div class="auth-input">
               <img src="assets/icons/lock.svg" alt="" width="24" height="24" />
-              <input id="password2" name="password2" type="password" autocomplete="new-password" required />
+              <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required />
             </div>
             <p class="auth-field__error" id="password2-error" hidden></p>
           </div>
@@ -83,7 +84,8 @@
             <label class="auth-field__label" for="no_whatsapp">No. WhatsApp</label>
             <div class="auth-input">
               <img src="assets/icons/message-circle.svg" alt="" width="24" height="24" />
-              <input id="no_whatsapp" name="no_whatsapp" type="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required />
+              <input id="no_whatsapp" name="no_whatsapp" type="tel" inputmode="numeric" pattern="[0-9]*"
+                     autocomplete="tel" placeholder="08xxxxxxxxxx" maxlength="15" required />
             </div>
             <p class="auth-field__error" id="no_whatsapp-error" hidden></p>
           </div>

@@ -1,26 +1,16 @@
-/* ==========================================================================
-   admin/js/transaksi.js — Halaman manajemen transaksi
-   Fitur:
-     - Daftar transaksi (filter tipe, status, tanggal, pencarian)
-     - Selesaikan / batalkan transaksi PENDING
-     - Buat penjualan baru (dari stok)
-     - Catat barang masuk dari supplier untuk barang yang sudah terdaftar
-   ========================================================================== */
-
 (function () {
   "use strict";
 
   if (!window.SLApi)       { console.error("[transaksi.js] SLApi belum dimuat"); return; }
   if (!window.SLDataTable) { console.error("[transaksi.js] datatable.js belum dimuat"); return; }
 
-  /* ═══ Helpers ══════════════════════════════════════════════════════════ */
-  function money(n) { return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID"); }
-  function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-  function fmt(ts) { return ts ? new Date(ts).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"}) : "-"; }
-  function badgeClass(s) { return "badge "+({PENDING:"badge--pending",COMPLETED:"badge--done",CANCELLED:"badge--off",EXPIRED:"badge--off"}[s]||"badge--pending"); }
+  var money = SLApi.money;
+  var esc = SLApi.escHtml;
+  var fmt = SLApi.shortDate;
+  var badgeClass = SLApi.statusBadgeClass;
   function tipeBadge(t) { return "badge "+({OUT:"badge--process",IN:"badge--shipped",ADJ_IN:"badge--done",ADJ_OUT:"badge--off"}[t]||"badge--pending"); }
-  function tipeLabel(t) { return {OUT:"Penjualan",IN:"Pembelian",ADJ_IN:"Koreksi +",ADJ_OUT:"Koreksi -"}[t]||t; }
-  function statusLabel(s) { return {PENDING:"Pending",COMPLETED:"Selesai",CANCELLED:"Dibatalkan",EXPIRED:"Kedaluwarsa"}[s]||s; }
+  var tipeLabel = SLApi.typeLabel;
+  var statusLabel = SLApi.statusLabel;
 
   function fetchAllProducts(page, products) {
     return SLApi.get("/api/admin/products", { page: page, per_page: 50, aktif: "all" })
@@ -33,7 +23,6 @@
       });
   }
 
-  /* ═══ Filter state ══════════════════════════════════════════════════════ */
   var filter = { tipe: "", status: "", from: "", to: "" };
 
   var filterTipe = document.getElementById("filter-tipe");
@@ -42,7 +31,6 @@
   var filterTo   = document.getElementById("filter-to");
   var btnReset   = document.getElementById("filter-reset");
 
-  /* ═══ DataTable ═════════════════════════════════════════════════════════ */
   var dt = new SLDataTable({
     tableId:     "transaksi-table",
     searchId:    "filter-q",
@@ -79,7 +67,6 @@
     }
   });
 
-  /* ═══ Filter events ═════════════════════════════════════════════════════ */
   function attachFilters() {
     if (filterTipe) filterTipe.addEventListener("change", function () { filter.tipe   = this.value; dt.state.page=1; dt.load(); });
     if (filterSts)  filterSts.addEventListener("change",  function () { filter.status = this.value; dt.state.page=1; dt.load(); });
@@ -99,7 +86,6 @@
     }
   }
 
-  /* ═══ Table click delegation ════════════════════════════════════════════ */
   var tbody = document.querySelector("#transaksi-table tbody");
   if (tbody) {
     tbody.addEventListener("click", function (e) {
@@ -112,7 +98,6 @@
     });
   }
 
-  /* ═══ Modal detail ══════════════════════════════════════════════════════ */
   var modal      = document.getElementById("detail-modal");
   var modalClose = document.getElementById("modal-close");
   var modalBody  = document.getElementById("modal-body");
@@ -156,7 +141,6 @@
     document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeModal(); });
   }
 
-  /* ═══ Dialog konfirmasi dan pembayaran ══════════════════════════════════ */
   var actionDialog = document.getElementById("action-dialog");
   var actionTitle = document.getElementById("action-dialog-title");
   var actionMessage = document.getElementById("action-dialog-message");
@@ -214,7 +198,6 @@
     if (event.key === "Escape" && actionDialog && !actionDialog.hidden) closeActionDialog(null);
   });
 
-  /* ═══ Selesaikan / batalkan ═════════════════════════════════════════════ */
   function doComplete(id, tipe, btn) {
     var needsPayment = tipe === "OUT" || tipe === "IN";
     var choice = needsPayment
@@ -261,7 +244,6 @@
     });
   }
 
-  /* ═══ Penjualan baru ════════════════════════════════════════════════════ */
   var saleModal  = document.getElementById("sale-modal");
   var saleForm   = document.getElementById("sale-form");
   var saleClose  = document.getElementById("sale-modal-close");
@@ -382,6 +364,8 @@
   function openSaleModal() {
     if (!saleModal) return;
     if (saleForm) saleForm.reset();
+    var saleSubmit = saleForm && saleForm.querySelector("[type=submit]");
+    if (saleSubmit) saleSubmit.disabled = false;
     resetSaleCustomerSearch();
     if (saleStatus) {
       saleStatus.textContent = productLoadError || (productLoading ? "Memuat daftar barang..." : "");
@@ -423,8 +407,10 @@
 
   function renderSaleProductOptions(select, query) {
     var search = String(query || "").trim().toLocaleLowerCase("id-ID");
+    var selected = select.value;
     var products = productCache.filter(function (p) {
       if (p.aktif === false) return false;
+      if (selected && String(p.product_id) === selected) return true;
       var searchable = [p.nama_barang, p.kode_barang, p.merk]
         .join(" ").toLocaleLowerCase("id-ID");
       return !search || searchable.indexOf(search) !== -1;
@@ -436,13 +422,15 @@
       products.map(function (p) {
         return '<option value="'+p.product_id+'" data-harga="'+(p.harga_jual_default||p.harga_jual||0)+'">'+
           esc(p.nama_barang)+(p.kode_barang ? " ("+esc(p.kode_barang)+")" : "")+
-          ' — stok: '+(p.stok||0)+'</option>';
+          ' — stok: '+(p.tersedia !== undefined ? p.tersedia : (p.stok||0))+'</option>';
       }).join("");
+    if (selected) select.value = selected;
   }
 
+  var saleRowSeq = 0;
   function addSaleItemRow() {
     if (!saleItems) return;
-    var idx  = saleItems.querySelectorAll(".sale-item-row").length;
+    var idx  = ++saleRowSeq;
     var row = document.createElement("div");
     row.className = "sale-item-row";
     row.innerHTML =
@@ -484,14 +472,24 @@
       e.preventDefault();
       var custId   = saleCustomerSelect;
       var custNama = saleCustomerName;
-      var items = Array.prototype.map.call(saleItems.querySelectorAll(".sale-item-row"), function(row){
-        var pid   = parseInt(row.querySelector(".sale-item-product").value,10);
-        var qty   = parseInt(row.querySelector(".sale-item-qty").value,10);
-        var harga = row.querySelector(".sale-item-harga").value;
-        var obj   = { product_id:pid, jumlah:qty };
-        if (harga) obj.harga = parseInt(harga,10);
-        return obj;
-      }).filter(function(i){ return i.product_id>0 && i.jumlah>0; });
+      var items = [];
+      var rowError = "";
+      Array.prototype.forEach.call(saleItems.querySelectorAll(".sale-item-row"), function(row){
+        var pid     = parseInt(row.querySelector(".sale-item-product").value,10);
+        if (!(pid > 0)) return;
+        var qtyRaw  = row.querySelector(".sale-item-qty").value;
+        var qty     = parseInt(qtyRaw,10);
+        var harga   = row.querySelector(".sale-item-harga").value;
+        if (!/^\d+$/.test(qtyRaw) || qty < 1 || qty > 10000) { rowError = "Jumlah barang harus bilangan bulat 1–10000."; return; }
+        if (harga !== "" && !/^\d+$/.test(harga)) { rowError = "Harga harus berupa angka bulat."; return; }
+        var obj = { product_id:pid, jumlah:qty };
+        if (harga !== "") obj.harga = parseInt(harga,10);
+        items.push(obj);
+      });
+      if (rowError) {
+        if (saleStatus) { saleStatus.textContent=rowError; saleStatus.hidden=false; }
+        return;
+      }
 
       if (!items.length) {
         if (saleStatus) { saleStatus.textContent="Tambahkan minimal satu barang."; saleStatus.hidden=false; }
@@ -507,15 +505,27 @@
       var submitBtn = saleForm.querySelector("[type=submit]");
       if (submitBtn) submitBtn.disabled=true;
       SLApi.post("/api/admin/transactions/sales", body)
-        .then(function(){ closeSaleModal(); if(SLApi.notifyStockChanged)SLApi.notifyStockChanged(); dt.load(); })
+        .then(function(result){
+          if (!result || !result.data || !result.data.transaction_id) {
+            throw new Error("Server tidak mengonfirmasi transaksi penjualan.");
+          }
+          closeSaleModal();
+          if(SLApi.notifyStockChanged)SLApi.notifyStockChanged();
+          dt.load();
+        })
         .catch(function(err){
           if(submitBtn) submitBtn.disabled=false;
-          if(saleStatus){ saleStatus.textContent="Gagal: "+(err&&err.message?err.message:"error"); saleStatus.hidden=false; }
+          var msg = err && err.message ? err.message : "error";
+          if (err && err.status === 422 && err.details) {
+            var flat = [];
+            (function walk(o){ Object.keys(o).forEach(function(k){ typeof o[k] === "object" && o[k] ? walk(o[k]) : flat.push(o[k]); }); })(err.details);
+            if (flat.length) msg = flat.join(" ");
+          }
+          if(saleStatus){ saleStatus.textContent="Gagal: "+msg; saleStatus.hidden=false; }
         });
     });
   }
 
-  /* ═══ Barang masuk ═══════════════════════════════════════════════════════ */
   var purchaseModal = document.getElementById("purchase-modal");
   var purchaseForm = document.getElementById("purchase-form");
   var purchaseItems = document.getElementById("purchase-items");
@@ -729,7 +739,10 @@
       function savePurchase() {
         purchaseSubmit.disabled = true;
         SLApi.post("/api/admin/transactions/purchases", payload)
-          .then(function () {
+          .then(function (result) {
+            if (!result || !result.data || !result.data.transaction_id) {
+              throw new Error("Server tidak mengonfirmasi transaksi barang masuk.");
+            }
             purchaseSubmit.disabled = false;
             purchaseForm.reset();
             purchaseRowIndex = 0;
@@ -768,7 +781,6 @@
     });
   }
 
-  /* ═══ Boot ══════════════════════════════════════════════════════════════ */
   attachFilters();
   dt.load();
   if (SLApi.autoRefresh) SLApi.autoRefresh(function(){ dt.load(); }, (window.SL_CONFIG&&SL_CONFIG.REFRESH_MS)||30000);

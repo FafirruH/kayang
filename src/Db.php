@@ -5,7 +5,6 @@ namespace App;
 
 use PDO;
 
-/** Pembungkus PDO PostgreSQL. Semua query memakai prepared statement. */
 final class Db
 {
     private static ?PDO $pdo = null;
@@ -14,7 +13,13 @@ final class Db
     {
         if (self::$pdo === null) {
             $c = Config::get('db');
-            $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $c['host'], $c['port'], $c['name']);
+            $dsn = sprintf(
+                'pgsql:host=%s;port=%s;dbname=%s;sslmode=%s;connect_timeout=10',
+                $c['host'], $c['port'], $c['name'], $c['sslmode'] ?? 'prefer'
+            );
+            if (!empty($c['options'])) {
+                $dsn .= ";options='" . str_replace("'", '', (string) $c['options']) . "'";
+            }
             $pdo = new PDO($dsn, (string) $c['user'], (string) $c['pass'], [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -26,7 +31,6 @@ final class Db
         return self::$pdo;
     }
 
-    /** @return list<array<string,mixed>> */
     public static function all(string $sql, array $args = []): array
     {
         $st = self::pdo()->prepare($sql);
@@ -57,13 +61,11 @@ final class Db
         return $st->rowCount();
     }
 
-    /** Boolean untuk parameter PDO pgsql (kirim sebagai teks 'true'/'false'). */
     public static function bool(bool $value): string
     {
         return $value ? 'true' : 'false';
     }
 
-    /** Jalankan $fn dalam satu transaksi; rollback otomatis bila ada galat. */
     public static function tx(callable $fn): mixed
     {
         $pdo = self::pdo();

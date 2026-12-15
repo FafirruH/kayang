@@ -1,15 +1,3 @@
-/* ==========================================================================
-   actions.js - tombol aksi berbentuk ikon + tooltip penjelas (halaman admin)
-   Dipakai tabel Stok, Transaksi, Supplier, dan Akun.
-
-   Contoh:
-     SLActions.button("complete", { cls: "btn-complete", attrs: { "data-id": 5 } })
-     SLActions.button("edit", { tag: "a", href: "stok-form.html?id=5", tip: "Edit barang ini" })
-
-   Tooltip tampil saat kursor di atas ikon atau saat ikon difokus lewat keyboard,
-   memakai atribut data-tooltip (satu tooltip bersama, tidak terpotong tabel).
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -28,7 +16,6 @@
     power:  SVG('<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>')
   };
 
-  // type -> ikon, warna, penjelasan default (tooltip) & label aksesibilitas
   var TYPES = {
     complete:   { icon: "check",  tone: "ok",     tip: "Selesaikan transaksi ini" },
     cancel:     { icon: "x",      tone: "danger", tip: "Batalkan transaksi ini" },
@@ -38,16 +25,8 @@
     activate:   { icon: "power",  tone: "ok",     tip: "Aktifkan kembali" }
   };
 
-  function esc(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
+  var esc = SLApi.escHtml;
 
-  /**
-   * @param {string} type  complete | cancel | detail | edit | deactivate | activate
-   * @param {object} opts  tag ("button"|"a"), href, cls, tip, label, attrs {nama: nilai}
-   */
   function button(type, opts) {
     var def = TYPES[type] || TYPES.detail;
     opts = opts || {};
@@ -68,7 +47,6 @@
       ICONS[def.icon] + "</" + tag + ">";
   }
 
-  /* ---------- Tooltip bersama ---------- */
   var tipEl = null;
   var current = null;
 
@@ -97,7 +75,7 @@
     var left = rect.left + rect.width / 2 - tw / 2;
     left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
     var top = rect.top - th - 10;
-    if (top < 8) {                       // tidak muat di atas: tampil di bawah ikon
+    if (top < 8) {
       top = rect.bottom + 10;
       el.classList.add("sl-tooltip--below");
     }

@@ -1,8 +1,3 @@
-/* ==========================================================================
-   produk.js - Halaman detail produk (dibuka dari foto produk di katalog)
-   Data dari GET /api/products/{id}; ?id= pada alamat halaman.
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -21,9 +16,7 @@
   var incBtn = document.getElementById("pdp-inc");
   var addBtn = document.getElementById("pdp-add");
 
-  function money(n) {
-    return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
-  }
+  var money = SLApi.money;
 
   function showError(text) {
     statusEl.textContent = text;
@@ -37,12 +30,7 @@
     return;
   }
 
-  /* ---------- Tampilkan data ---------- */
-  var STOCK = {
-    "Tersedia": ["stock--ready", "Stok Tersedia"],
-    "Menipis":  ["stock--low",   "Stok Menipis"],
-    "Habis":    ["stock--empty", "Stok Habis"]
-  };
+  var STOCK = SLApi.stockBadge;
 
   function chip(text) {
     var li = document.createElement("li");
@@ -100,10 +88,10 @@
     document.getElementById("panel-desc").textContent =
       summary + " Hubungi admin lewat WhatsApp untuk menanyakan kecocokan dengan motor Anda.";
 
-    var pair = STOCK[p.status_stok] || STOCK.Tersedia;
+    var pair = STOCK(p.status_stok);
     var stockEl = document.getElementById("pdp-stock");
-    stockEl.className = "stock " + pair[0];
-    stockEl.textContent = pair[1];
+    stockEl.className = "stock " + pair.cls;
+    stockEl.textContent = pair.text;
 
     var chips = document.getElementById("pdp-chips");
     chips.appendChild(chip("Kategori: " + p.jenis_barang));
@@ -114,7 +102,7 @@
     spec.appendChild(specRow("Kode barang", p.kode_barang));
     spec.appendChild(specRow("Kategori", p.jenis_barang));
     spec.appendChild(specRow("Merek", p.merk || "-"));
-    spec.appendChild(specRow("Ketersediaan", pair[1] + " (" + maxQty() + " pcs)"));
+    spec.appendChild(specRow("Ketersediaan", pair.text + " (" + maxQty() + " pcs)"));
 
     if (maxQty() < 1) {
       addBtn.disabled = true;
@@ -129,7 +117,6 @@
     root.hidden = false;
   }
 
-  /* ---------- Jumlah + tambah ke keranjang ---------- */
   decBtn.addEventListener("click", function () {
     if (qty > 1) { qty--; syncQty(); }
   });
@@ -140,13 +127,12 @@
   addBtn.addEventListener("click", function () {
     if (!product || !window.SLCart) return;
 
-    // Belanja hanya untuk client yang sudah login (sama seperti tombol di katalog)
     var user = window.SLAuth && SLAuth.getCurrentUser();
     if (!user) {
       window.location.href = SLAuth.loginUrl(SLAuth.currentPath());
       return;
     }
-    if (user.role !== "client") {
+    if (!SLAuth.canShop(user)) {
       SLAuth.showNotice("Akun admin tidak dapat memakai fitur belanja. Masuk dengan akun client.");
       return;
     }
@@ -169,7 +155,6 @@
     }, 1200);
   });
 
-  /* ---------- Tab Deskripsi / Spesifikasi ---------- */
   var tabs = [document.getElementById("tab-desc"), document.getElementById("tab-spec")];
   var panels = [document.getElementById("panel-desc"), document.getElementById("panel-spec")];
 
@@ -194,7 +179,6 @@
     });
   });
 
-  /* ---------- Muat produk ---------- */
   if (!window.SLApi) {
     showError("Gagal memuat produk. Pastikan server berjalan.");
     return;

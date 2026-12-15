@@ -1,33 +1,17 @@
-/* ==========================================================================
-   admin/js/index.js - Dashboard admin dinamis
-   Mengambil data dari GET /api/admin/dashboard lalu mengisi:
-     - Kartu statistik (pendapatan, pesanan pending, stok kritis, pelanggan)
-     - Tabel transaksi terbaru
-     - Daftar barang yang stoknya menipis atau habis
-     - Ringkasan laba per bulan
-   ========================================================================== */
-
 (function () {
   "use strict";
 
-  /* ---------- Helpers ---------- */
-  function money(n) {
-    var v = Math.round(Number(n) || 0);
-    return "Rp " + v.toLocaleString("id-ID");
-  }
-
-  function escHtml(s) {
-    return String(s || "")
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
+  var money = SLApi.money;
+  var escHtml = SLApi.escHtml;
+  var badgeClass = SLApi.statusBadgeClass;
+  var statusLabel = SLApi.statusLabel;
+  var tipeLabel = SLApi.typeLabel;
 
   function setText(sel, val) {
     var el = document.querySelector(sel);
     if (el) el.textContent = val;
   }
 
-  /* ---------- Stat cards ---------- */
   function fillStats(s) {
     setText('[data-stat="revenue"]',      money(s.pendapatan_bulan_ini));
     setText('[data-stat="orders"]',       String(s.pesanan_menahan_stok));
@@ -35,33 +19,6 @@
     setText('[data-stat="customers"]',    String(s.pelanggan_terdaftar));
   }
 
-  /* ---------- Badge status transaksi ---------- */
-  function badgeClass(status) {
-    var map = {
-      PENDING:   "badge--pending",
-      COMPLETED: "badge--done",
-      CANCELLED: "badge--off",
-      EXPIRED:   "badge--off"
-    };
-    return "badge " + (map[status] || "badge--pending");
-  }
-
-  function statusLabel(status) {
-    var map = {
-      PENDING:   "Pending",
-      COMPLETED: "Selesai",
-      CANCELLED: "Dibatalkan",
-      EXPIRED:   "Kedaluwarsa"
-    };
-    return map[status] || status;
-  }
-
-  function tipeLabel(tipe) {
-    var map = { OUT: "Penjualan", IN: "Pembelian", ADJ_IN: "Koreksi +", ADJ_OUT: "Koreksi -" };
-    return map[tipe] || tipe;
-  }
-
-  /* ---------- Tabel transaksi terbaru ---------- */
   function fillRecent(rows) {
     var tbody = document.querySelector("#recent-table tbody");
     if (!tbody) return;
@@ -86,7 +43,6 @@
     }).join("");
   }
 
-  /* ---------- Peringatan stok ---------- */
   function fillStockAlerts(rows) {
     var ul = document.getElementById("stock-alert-list");
     if (!ul) return;
@@ -114,7 +70,6 @@
     }).join("");
   }
 
-  /* ---------- Ringkasan laba bulan ---------- */
   function fillProfit(rows) {
     var tbody = document.querySelector("#profit-table tbody");
     if (!tbody) return;
@@ -137,7 +92,6 @@
     }).join("");
   }
 
-  /* ---------- By category (bar mini) ---------- */
   function fillByCategory(rows) {
     var ul = document.getElementById("category-list");
     if (!ul || !rows || rows.length === 0) return;
@@ -158,7 +112,6 @@
     }).join("");
   }
 
-  /* ---------- Error / loading helpers ---------- */
   function setLoading(isLoading) {
     var el = document.getElementById("dashboard-status");
     if (el) {
@@ -172,7 +125,6 @@
     if (el) { el.textContent = msg; el.hidden = false; el.className = "dashboard-error"; }
   }
 
-  /* ---------- Nama admin ---------- */
   function fillGreeting() {
     var el = document.querySelector(".admin-hero__greeting");
     if (!el) return;
@@ -182,7 +134,6 @@
     }
   }
 
-  /* ---------- Load dashboard ---------- */
   function loadDashboard() {
     if (!window.SLApi) {
       setError("SLApi belum dimuat. Pastikan js/config.js dan js/api.js diikutsertakan.");
@@ -211,11 +162,9 @@
       });
   }
 
-  /* ---------- Boot ---------- */
   fillGreeting();
   loadDashboard();
 
-  // Auto-refresh tiap 30 detik saat tab terlihat
   if (window.SLApi && SLApi.autoRefresh) {
     SLApi.autoRefresh(loadDashboard, (window.SL_CONFIG && SL_CONFIG.REFRESH_MS) || 30000);
   }

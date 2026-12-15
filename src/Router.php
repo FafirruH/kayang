@@ -5,12 +5,9 @@ namespace App;
 
 final class Router
 {
-    /** @var list<array{0:string,1:string,2:array|\Closure,3:?array}> */
+
     private array $routes = [];
 
-    /**
-     * @param ?array $roles null = publik; [] = semua yang sudah login; ['ADMIN', ...] = role tertentu
-     */
     public function add(string $method, string $pattern, array|\Closure $handler, ?array $roles = null): void
     {
         $regex = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[0-9]+)', $pattern) . '$#';
@@ -35,7 +32,16 @@ final class Router
                 }
             }
             $user = $roles === null ? null : Auth::guard($roles);
-            $handler($params, $user);
+
+            $args = [];
+            foreach ((new \ReflectionMethod($handler[0], $handler[1]))->getParameters() as $p) {
+                $args[] = match ($p->getName()) {
+                    'params' => $params,
+                    'user'   => $user,
+                    default  => null,
+                };
+            }
+            $handler(...$args);
             return;
         }
         if ($allowed) {

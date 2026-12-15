@@ -1,16 +1,9 @@
-/* ==========================================================================
-   admin/js/wa.js — Pengaturan WA (tersambung ke api/config.php)
-   - Load config saat halaman dibuka
-   - Pratinjau pesan pesanan & panggilan montir langsung saat mengetik
-   - Simpan ke API saat submit
-   ========================================================================== */
-
 (function () {
   "use strict";
 
-  var API = "/kayang/api/config.php";
+  var ROOT = new URL(document.currentScript.src).pathname.replace(/\/admin\/js\/wa\.js$/, "");
+  var API = ROOT + "/api/config.php";
 
-  // Data contoh untuk pratinjau
   var SAMPLE_PESANAN = {
     items:   "- Oli Mesin Yamalube 1L x2\n- Busi NGK CPR9EA x1",
     total:   "Rp 135.000",
@@ -19,12 +12,14 @@
   var SAMPLE_PANGGILAN = {
     nama:    "Budi Santoso",
     alamat:  "Jl. Melati No. 5, Malang",
-    motor:   "Honda Beat 2022",
-    keluhan: "Motor tidak bisa distarter, bunyi klik saja",
+    kendaraan: "Toyota Avanza 2018",
+    motor:     "Toyota Avanza 2018",   // placeholder lama, tetap didukung
+    keluhan:   "Mesin tidak bisa distarter, bunyi klik saja",
   };
 
   var PLACEHOLDERS_PESANAN   = ["items", "total", "invoice"];
-  var PLACEHOLDERS_PANGGILAN = ["nama", "alamat", "motor", "keluhan"];
+  var PLACEHOLDERS_PANGGILAN = ["nama", "alamat", "kendaraan", "motor", "keluhan"];
+  var LOCATION_SHARE_NOTE = "Setelah mengirim pesan pemanggilan ini, silakan bagikan lokasi Anda lewat Share location atau Live location di WhatsApp.";
 
   var form = document.getElementById("wa-form");
   if (!form) return;
@@ -33,6 +28,7 @@
   var elNama      = form.elements.nama;
   var elFormat    = form.elements.format;
   var elFormatPanggil = form.elements.format_panggilan;
+  var elFormatLupa = form.elements.format_lupa_password;
   var elNomorPermission = document.getElementById("wa-nomor-permission");
   var elStatus    = document.getElementById("wa-status");
   var elPreviewTo = document.getElementById("wa-preview-to");
@@ -44,14 +40,12 @@
   elNomor.readOnly = !canChangeNumber;
   if (elNomorPermission) elNomorPermission.hidden = canChangeNumber;
 
-  // ── Template fill ─────────────────────────────────────────────────────────
   function fillTemplate(text, sample) {
     return text.replace(/\{(\w+)\}/g, function (match, key) {
       return Object.prototype.hasOwnProperty.call(sample, key) ? sample[key] : match;
     });
   }
 
-  // ── Pratinjau ─────────────────────────────────────────────────────────────
   function updatePreview() {
     var number    = elNomor.value.trim();
     var recipient = elNama.value.trim();
@@ -66,11 +60,11 @@
     if (elPreviewPanggilBody && elFormatPanggil) {
       elPreviewPanggilBody.textContent = elFormatPanggil.value.trim()
         ? fillTemplate(elFormatPanggil.value, SAMPLE_PANGGILAN)
+          .replace(/Jenis Kendaraan:/gi, "Kendaraan:") + "\n\n" + LOCATION_SHARE_NOTE
         : "Format panggilan masih kosong.";
     }
   }
 
-  // ── Error helpers ─────────────────────────────────────────────────────────
   function setError(field, message) {
     var errId = "wa-" + field.name + "-error";
     var errEl = document.getElementById(errId);
@@ -98,7 +92,6 @@
     return found;
   }
 
-  // ── Validasi ──────────────────────────────────────────────────────────────
   function validate() {
     var firstInvalid = null;
 
@@ -130,7 +123,7 @@
         check(elFormatPanggil, "Format panggilan wajib diisi.");
       } else if (unknownPangg.length) {
         check(elFormatPanggil, "Placeholder tidak dikenal: " + unknownPangg.join(", ") +
-          ". Gunakan {nama}, {alamat}, {motor}, atau {keluhan}.");
+          ". Gunakan {nama}, {alamat}, {kendaraan}, atau {keluhan}.");
       } else {
         check(elFormatPanggil, "");
       }
@@ -140,7 +133,6 @@
     return !firstInvalid;
   }
 
-  // ── Load config dari API ──────────────────────────────────────────────────
   function loadConfig() {
     fetch(API)
       .then(function (res) { return res.json(); })
@@ -151,15 +143,14 @@
         elNama.value   = c.wa_nama    || "";
         elFormat.value = c.format_pesanan || "";
         if (elFormatPanggil) elFormatPanggil.value = c.format_panggilan || "";
+        if (elFormatLupa) elFormatLupa.value = c.format_lupa_password || "";
         updatePreview();
       })
       .catch(function () {
-        // Biarkan nilai default di HTML tetap
         updatePreview();
       });
   }
 
-  // ── Live update pratinjau ─────────────────────────────────────────────────
   var liveFields = [elNomor, elNama, elFormat];
   if (elFormatPanggil) liveFields.push(elFormatPanggil);
 
@@ -171,7 +162,6 @@
     });
   });
 
-  // ── Submit → simpan ke API ────────────────────────────────────────────────
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     elStatus.hidden = true;
@@ -182,6 +172,7 @@
       wa_nama:          elNama.value.trim(),
       format_pesanan:   elFormat.value,
       format_panggilan: elFormatPanggil ? elFormatPanggil.value : undefined,
+      format_lupa_password: elFormatLupa ? elFormatLupa.value : undefined,
     };
 
     var submitBtn = form.querySelector("[type=submit]");
@@ -196,7 +187,7 @@
       .then(function (json) {
         if (submitBtn) submitBtn.disabled = false;
         if (!json.ok) throw new Error(json.message || "Gagal menyimpan.");
-        elNomor.value = json.data.wa_number; // simpan bentuk bersih
+        elNomor.value = json.data.wa_number;
         updatePreview();
         elStatus.className   = "form-status form-status--ok";
         elStatus.textContent = "Tersimpan.";

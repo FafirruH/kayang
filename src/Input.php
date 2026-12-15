@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 namespace App;
 
-/** Validator sederhana: kumpulkan semua galat, lalu panggil check() sekali. */
 final class Input
 {
-    /** @var array<string,mixed> */
+
     private array $errors = [];
 
     public function __construct(private array $data)
@@ -54,7 +53,6 @@ final class Input
         return $v;
     }
 
-    /** Password tidak di-trim; batas atas dalam byte (bcrypt maksimal 72). */
     public function password(string $key, int $min, int $max): ?string
     {
         $v = $this->data[$key] ?? null;
@@ -92,7 +90,6 @@ final class Input
         return $v;
     }
 
-    /** @param list<string> $allowed */
     public function enum(string $key, array $allowed, bool $required = true): ?string
     {
         $v = $this->data[$key] ?? null;
@@ -128,12 +125,6 @@ final class Input
         }
     }
 
-    /**
-     * Validasi daftar barang [{product_id, jumlah, harga?}], barang kembar digabung.
-     * Harga hanya diterima bila $allowPrice (admin); dari pelanggan selalu diabaikan.
-     *
-     * @return list<array{product_id:int,jumlah:int,harga:?int}>
-     */
     public static function items(mixed $raw, bool $allowPrice, int $maxLines = 50): array
     {
         if (!is_array($raw) || $raw === [] || !array_is_list($raw)) {

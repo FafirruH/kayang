@@ -1,18 +1,10 @@
-/* ==========================================================================
-   admin/js/supplier.js — Kelola supplier (SLApi + SLDataTable)
-   ========================================================================== */
-
 (function () {
   "use strict";
 
   if (!window.SLApi) { console.error("[supplier.js] SLApi belum dimuat"); return; }
   if (!window.SLDataTable) { console.error("[supplier.js] datatable.js belum dimuat"); return; }
 
-  function esc(value) {
-    return String(value || "")
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
+  var esc = SLApi.escHtml;
 
   function announce(message) {
     var live = document.getElementById("supplier-live");
@@ -79,8 +71,18 @@
   var submit = document.getElementById("supplier-form-submit");
   var editingId = null;
 
+  var validator = window.SLValidate ? SLValidate.attach(form, [
+    { name: "nama_supplier", errorId: "supplier-name-error", required: true, requiredMessage: "Nama supplier wajib diisi.",
+      validate: function (v) { return SLValidate.isName(v.trim(), 2, 100) ? "" : "Nama supplier harus 2-100 karakter."; } },
+    { name: "no_telepon", errorId: "supplier-phone-error", required: true, requiredMessage: "Nomor telepon wajib diisi.",
+      validate: function (v) { return SLValidate.isGenericPhone(v.trim()) ? "" : SLValidate.messages.genericPhone; } },
+    { name: "alamat", errorId: "supplier-address-error",
+      validate: function (v) { return SLValidate.cpLen(v.trim()) > 500 ? SLValidate.messages.alamat : ""; } }
+  ]) : null;
+
   function openModal(supplier) {
     form.reset();
+    if (validator) validator.clear();
     status.hidden = true;
     status.textContent = "";
     editingId = supplier ? supplier.id : null;
@@ -155,6 +157,7 @@
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     status.hidden = true;
+    if (validator && !validator.validateAll()) return;
     var payload = {
       nama_supplier: form.elements.nama_supplier.value.trim(),
       no_telepon: form.elements.no_telepon.value.trim(),

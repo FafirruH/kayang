@@ -12,6 +12,7 @@ Aplikasi web untuk toko sparepart dan bengkel motor. Pelanggan bisa cek katalog,
 - [Instalasi](#instalasi)
 - [Konfigurasi](#konfigurasi)
 - [Menjalankan Aplikasi](#menjalankan-aplikasi)
+- [Deploy ke Vercel](#deploy-ke-vercel)
 - [Endpoint API](#endpoint-api)
 - [Halaman Frontend](#halaman-frontend)
 - [Akun Demo](#akun-demo)
@@ -26,8 +27,7 @@ Aplikasi web untuk toko sparepart dan bengkel motor. Pelanggan bisa cek katalog,
 **Client (Pelanggan)**
 - Katalog sparepart dengan gambar, filter kategori, dan pencarian
 - Tambah ke keranjang (localStorage), atur jumlah, hapus item
-- Voucher diskon (kode `DISKON5000`)
-- Checkout → pesanan tersimpan ke database → pesan otomatis dikirim ke WhatsApp admin
+- Checkout → pesanan tersimpan ke database → pesan WhatsApp ke admin disusun dari rincian & total yang dikembalikan server (harga dari database)
 - Form panggil montir → link WhatsApp dengan detail lokasi dan keluhan
 
 **Admin**
@@ -66,14 +66,15 @@ kayang/
 │   │   └── footer.html
 │   ├── index.html
 │   ├── stok.html
-│   ├── stok-form.html
 │   ├── transaksi.html
 │   ├── supplier.html
 │   ├── akun.html
 │   └── wa.html
 │
 ├── api/
-│   └── config.php
+│   ├── index.php           # Pintu masuk API di Vercel (di Apache: public/index.php)
+│   ├── config.php          # Pengaturan WhatsApp (disimpan di tabel app_settings)
+│   └── php.ini             # Batas upload untuk runtime vercel-php
 │
 ├── assets/icons/           # Aset bersama frontend
 │
@@ -111,7 +112,9 @@ kayang/
 │
 ├── sql/
 │   ├── migrations/         # Migrasi database tanpa reset
-│   └── bengkel.sql         # Bootstrap skema lengkap untuk database baru
+│   │   └── 2026_11_24_vercel_support.sql   # Tabel sesi, pengaturan, rate limit, gambar
+│   ├── bengkel.sql         # Bootstrap skema lengkap untuk database baru
+│   └── dummy.sql           # Data uji (development saja; tidak masuk Git)
 ├── tests/                  # Smoke test
 │
 ├── index.html              # Beranda
@@ -120,14 +123,18 @@ kayang/
 ├── login.html
 ├── register.html
 ├── panggilan.html
-├── config.php              # Konfigurasi backend
+├── config.php              # Konfigurasi backend (env / DATABASE_URL / config.local.php)
+├── vercel.json             # Konfigurasi deploy Vercel (runtime PHP + routing)
+├── .vercelignore           # Berkas yang tidak ikut di-deploy
+├── .env.example            # Contoh environment variable
 ├── config.local.example.php
 ├── README.md
 └── .gitignore
 ```
 
-`config.local.php`, `api/config.json`, `.venv/`, direktori konfigurasi agen, dan
-`public/uploads/` tidak masuk Git. Dump SQL lokal juga diabaikan. File
+`config.local.php`, `.venv/`, direktori konfigurasi agen, dan `public/uploads/`
+tidak masuk Git. Gambar barang, sesi login, pengaturan WA, dan pembatas login kini
+disimpan di database (bukan disk) agar jalan di hosting serverless. Dump SQL lokal juga diabaikan. File
 `sql/bengkel.sql` berisi perintah `DROP`, jadi jalankan hanya pada database
 baru/kosong, jangan pada database yang sudah berisi data.
 Hindari memindahkan halaman atau aset web tanpa memperbarui tautan relatifnya—
@@ -161,16 +168,15 @@ CREATE DATABASE bengkel2;
 ```
 
 Untuk database baru/kosong, bootstrap skema dari file lokal `sql/bengkel.sql`.
-File tersebut berisi skema lengkap, fungsi, trigger, view, dan sedikit data uji
-dalam satu skrip. Skrip ini menjalankan perintah `DROP`; gunakan hanya untuk
+File tersebut berisi skema lengkap, fungsi, trigger, dan view dalam satu skrip
+(hanya akun `admin`; data uji ada di `sql/dummy.sql`). Skrip ini menjalankan perintah `DROP`; gunakan hanya untuk
 instalasi baru atau database test kosong, jangan jalankan pada database yang
-sudah berisi data. Untuk database yang sudah ada, tinjau dan backup database
-sebelum menjalankan migrasi non-reset
-`sql/migrations/2026_11_17_transaction_integrity.sql`.
-Untuk menambahkan kolom gambar pada database yang sudah berjalan, jalankan
-`sql/migrations/2026_11_17_01_product_images.sql`. Gambar dapat di-crop 1:1 sebelum diunggah;
-hasil JPG dibatasi 2 MB.
-direktori `public/uploads/products/` harus dapat ditulis oleh web server.
+sudah berisi data. Untuk database yang sudah ada, backup dulu sebelum menjalankan migrasi.
+Untuk database yang sudah berjalan sebelum dukungan Vercel, jalankan
+`sql/migrations/2026_11_24_vercel_support.sql` (aman diulang, tidak menghapus data).
+Gambar dapat di-crop 1:1 sebelum diunggah; hasil JPG dibatasi 2 MB dan disimpan
+di tabel `product_images` (tidak lagi di `public/uploads/`).
+Password admin acak hanya muncul sebagai `NOTICE`; jalankan lewat `psql` agar terlihat.
 
 **3. Salin file konfigurasi**
 
@@ -191,7 +197,7 @@ return [
     ],
     'app' => [
         'debug'     => false,
-        'wa_number' => '6281234567890',
+        'wa_number' => '6285804600649',
     ],
 ];
 ```
@@ -226,7 +232,7 @@ RewriteRule ^ index.php [QSA,L]
 ```js
 window.SL_CONFIG = {
   API_BASE:        "http://localhost/kayang/public",  // URL backend
-  WA_NUMBER:       "6281234567890",                   // Nomor WA admin (fallback)
+  WA_NUMBER:       "6285804600649",                   // Nomor WA admin (fallback)
   CATALOG_PAGE_SIZE: 12,
   ADMIN_PAGE_SIZE:   15,
   REFRESH_MS:      30000  // Auto-refresh dashboard (ms)
@@ -243,7 +249,7 @@ window.SL_CONFIG = {
 | `DB_USER` | _(kosong)_ | User database; atur melalui konfigurasi lokal |
 | `DB_PASS` | _(kosong)_ | Password database |
 | `APP_DEBUG` | `0` | Mode debug (1 = aktif) |
-| `WA_NUMBER` | `6281234567890` | Nomor WA admin |
+| `WA_NUMBER` | `6285804600649` | Nomor WA admin |
 | `ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Origin tambahan yang diizinkan untuk CORS |
 
 Nilai bisa diset via environment variable atau `config.local.php`.
@@ -260,6 +266,47 @@ Nilai bisa diset via environment variable atau `config.local.php`.
 **Frontend saja (Live Server VS Code):**
 
 Buka `index.html` via Live Server (port 5500). Backend tetap jalan di Apache. Pastikan `ALLOWED_ORIGINS` di config mencakup `http://localhost:5500`.
+
+---
+
+## Deploy ke Vercel
+
+Vercel tidak menjalankan PHP secara bawaan dan tidak punya disk permanen. Proyek ini memakai
+runtime komunitas [`vercel-php`](https://github.com/vercel-community/php) (PHP 8.x dengan
+`pdo_pgsql`), dan semua yang sebelumnya disimpan di disk kini ada di PostgreSQL.
+
+**Struktur yang dipakai Vercel**
+
+- Halaman statis (`*.html`, `css/`, `js/`, `admin/`, `assets/`) dilayani langsung dari akar proyek.
+- `api/index.php` menangani semua `/api/*`; `api/config.php` menangani `/api/config.php`.
+- `/uploads/products/{file}` diarahkan ke API dan dibaca dari tabel `product_images`.
+- `src/`, `sql/`, `config.php`, dan `README.md` diblokir (404) oleh `vercel.json`.
+- Frontend otomatis memakai origin yang sama untuk API (`js/config.js`), jadi tidak perlu CORS.
+
+**Langkah**
+
+1. **Siapkan PostgreSQL** (Neon, Supabase, atau Vercel Postgres). Pakai connection string
+   *langsung* (non-pooled), karena aplikasi memakai `SET TIME ZONE` per koneksi.
+2. **Buat skema** dari komputer Anda dengan `psql` agar password admin acak terlihat:
+   ```bash
+   psql "$DATABASE_URL" -f sql/bengkel.sql        # catat password admin dari NOTICE
+   psql "$DATABASE_URL" -f sql/dummy.sql          # opsional, hanya untuk uji coba
+   psql "$DATABASE_URL" -c "ALTER DATABASE neondb SET timezone = 'Asia/Jakarta'"   # ganti nama DB
+   ```
+   Database lama: jalankan `sql/migrations/2026_11_24_vercel_support.sql` saja.
+3. **Set environment variable** di Vercel (lihat `.env.example`): `DATABASE_URL` wajib;
+   `WA_NUMBER` opsional. Jangan commit file `config.local.php`.
+4. **Deploy**: hubungkan repositori GitHub ke Vercel, atau jalankan `vercel --prod`.
+   Framework Preset: *Other*; kosongkan Build Command dan Output Directory.
+5. **Cek**: buka `https://<domain>/api/health` (harus `{"data":{"status":"ok"}}`), lalu login
+   di `/login.html`.
+
+**Batasan**
+
+- Batas body request Vercel 4,5 MB (gambar maksimal 2 MB, aman) dan fungsi dibatasi 30 detik.
+- Cold start PHP pertama bisa terasa lambat; koneksi database dibuka per permintaan.
+- Jika Neon menolak koneksi dengan pesan *endpoint ID is not specified*, isi `DB_OPTIONS=endpoint=ep-xxxx`.
+- Versi runtime di `vercel.json` (`vercel-php@0.7.3`) sebaiknya dicek ke rilis terbaru sebelum produksi.
 
 ---
 
@@ -364,13 +411,10 @@ Buka `index.html` via Live Server (port 5500). Backend tetap jalan di Apache. Pa
 ## Akun Demo
 
 Bootstrap membuat password acak untuk akun `admin` dan menampilkannya sekali
-sebagai PostgreSQL `NOTICE`. Simpan password tersebut dengan aman. Migrasi
-integritas transaksi juga merotasi password `admin123` lama jika masih aktif,
-lalu menampilkan password baru sebagai `NOTICE`.
-
+sebagai PostgreSQL `NOTICE`. Simpan password tersebut dengan aman. 
 Untuk pengujian lokal tersedia akun `slamet` / `montir123` (MECHANIC) dan
-`budi` / `client123` (CUSTOMER). Data uji hanya mencakup tiga produk, dua
-pembelian untuk menguji FIFO, dan satu penjualan untuk laporan.
+`budi` / `client123` (CUSTOMER). Data uji (`sql/dummy.sql`) berisi 30 produk,
+11 pembelian dengan variasi harga untuk menguji FIFO, serta penjualan dalam berbagai status.
 
 > Akun dan data uji selain password admin acak hanya untuk development. Jangan
 > gunakan data demo di production. Akun Admin Utama (`admin`) tidak bisa diubah

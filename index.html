@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sumber Lancar - Sistem Bengkel Online</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/responsive.css" />
   <script src="js/config.js"></script>
@@ -19,7 +20,7 @@
   <main>
 
     <section class="hero">
-      <!-- Placeholder gambar latar hero: isi style="background-image:url(...)" bila ada foto -->
+
       <div class="hero__bg"></div>
 
       <div class="container hero__content">
@@ -35,10 +36,14 @@
         </p>
 
         <div class="hero__actions">
-          <!-- Butuh login: diarahkan ke login.html oleh js/include.js -->
-          <a href="keranjang.html" class="btn-hero btn-hero--primary" data-requires-login>
+
+          <a href="keranjang.html" class="btn-hero btn-hero--primary" data-requires-login data-shopper-only>
             <img src="assets/icons/message-circle.svg" alt="" />
             <span>Daftar Pesanan</span>
+          </a>
+          <a href="konfirmasi-servis.html" class="btn-hero btn-hero--primary" data-mechanic-only hidden>
+            <img src="assets/icons/wrench-orange.svg" alt="" />
+            <span>Konfirmasi Servis</span>
           </a>
           <a href="katalog.html" class="btn-hero btn-hero--ghost">
             <img src="assets/icons/search.svg" alt="" />
@@ -92,28 +97,9 @@
           <p class="about__body">
             Kami menjual sparepart mobil Mitsubishi, Daihatsu, Suzuki, Isuzu, dan Toyota, serta melayani tune up, ganti oli, kaki-kaki, mesin, dan lain-lain. Lewat Sistem Bengkel Online (SBO), pelanggan bisa mengecek stok sparepart dan memanggil montir hanya dengan beberapa sentuhan dari HP.
           </p>
-
-          <div class="stats">
-            <div class="stat">
-              <p class="stat__value">5</p>
-              <p class="stat__label">Merek Mobil</p>
-            </div>
-            <div class="stat">
-              <p class="stat__value">7</p>
-              <p class="stat__label">Hari Toko Buka</p>
-            </div>
-            <div class="stat">
-              <p class="stat__value">6</p>
-              <p class="stat__label">Hari Bengkel Buka</p>
-            </div>
-          </div>
         </div>
 
-        <!-- Placeholder gambar kunci inggris (di Figma: foto kunci inggris miring 12 derajat, 480x480).
-             Ganti div ini dengan: <img src="assets/img/kunci-inggris.png" alt="Kunci inggris" /> -->
-        <div class="about__image" role="img" aria-label="Gambar kunci inggris (placeholder)">
-          <span>Gambar kunci inggris<br />480 × 480</span>
-        </div>
+        <img class="about__image" src="assets/images/toko.jpg" alt="Toko Sumber Lancar" width="480" height="480" loading="lazy" />
 
       </div>
     </section>

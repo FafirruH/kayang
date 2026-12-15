@@ -1,11 +1,3 @@
-/* ==========================================================================
-   cart.js - Keranjang belanja per akun (localStorage)
-   Dipakai katalog.html (tombol "Tambah ke Keranjang") dan keranjang.html.
-   Item disimpan lokal; sesi backend lama dilengkapi dengan ID melalui API.
-
-   API: window.SLCart
-   ========================================================================== */
-
 (function (global) {
   "use strict";
 
@@ -13,7 +5,6 @@
   var CHANGE_KEY = "sl_cart_changed";
   var identityRequests = Object.create(null);
 
-  /* ---------- Penyimpanan ---------- */
   function cartKey(user) {
     var identity = user.id
       ? "id_" + encodeURIComponent(String(user.id))
@@ -24,7 +15,7 @@
   function currentUser() {
     var auth = global.SLAuth;
     var user = auth && auth.getCurrentUser ? auth.getCurrentUser() : null;
-    return user && user.role === "client" ? user : null;
+    return auth && auth.canShop(user) ? user : null;
   }
 
   function hydrateBackendIdentity(user) {
@@ -105,15 +96,9 @@
     } catch (e) {}
   }
 
-  /* ---------- Operasi ---------- */
-
-  /**
-   * Tambah produk ke keranjang.
-   * @param {{ product_id, nama_barang, harga_jual, jenis_barang, qty? }} product
-   */
   function add(product) {
     var key = currentCartKey();
-    if (!key) throw new Error("Masuk dengan akun pelanggan untuk memakai keranjang.");
+    if (!key) throw new Error("Masuk dengan akun pelanggan atau Montir untuk memakai keranjang.");
     var items = read(key);
     var found = false;
     for (var i = 0; i < items.length; i++) {
@@ -136,7 +121,6 @@
     broadcast();
   }
 
-  /** Hapus satu baris dari keranjang. */
   function remove(product_id) {
     var key = currentCartKey();
     if (!key) return;
@@ -144,7 +128,6 @@
     broadcast();
   }
 
-  /** Ubah jumlah; qty <= 0 menghapus baris. */
   function updateQty(product_id, qty) {
     var key = currentCartKey();
     if (!key) return;
@@ -160,10 +143,8 @@
     broadcast();
   }
 
-  /** Kembalikan semua item (salinan). */
   function getItems() { return read(currentCartKey()); }
 
-  /** Total unit di keranjang. */
   function count() {
     return getItems().reduce(function (s, i) { return s + i.qty; }, 0);
   }
@@ -172,7 +153,6 @@
     return getItems().reduce(function (s, i) { return s + i.qty * i.harga_jual; }, 0);
   }
 
-  /** Kosongkan keranjang. */
   function clear() {
     var key = currentCartKey();
     if (!key) return;
@@ -180,10 +160,6 @@
     broadcast();
   }
 
-  /**
-   * Pasang listener perubahan (antar tab maupun di tab yang sama).
-   * @param {function} fn
-   */
   function onChanged(fn) {
     if (global.document) {
       global.document.addEventListener("slCartChanged", fn);

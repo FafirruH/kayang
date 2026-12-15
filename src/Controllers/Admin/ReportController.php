@@ -8,10 +8,9 @@ use App\Http;
 use App\HttpException;
 use App\Transactions;
 
-/** Dashboard dan laporan: memakai view serta query join/group by/having/subquery/CTE dari skema. */
 final class ReportController
 {
-    /** GET /api/admin/dashboard - kartu statistik, transaksi terbaru, peringatan stok, per jenis, laba rugi. */
+
     public static function dashboard(array $params, ?array $user): void
     {
         Transactions::refreshExpired();
@@ -49,7 +48,6 @@ final class ReportController
         ]);
     }
 
-    /** Barang aktif yang stok tersedia-nya menipis atau habis. */
     private static function stockAlerts(): array
     {
         return Db::all(<<<'SQL'
@@ -61,7 +59,6 @@ final class ReportController
             SQL);
     }
 
-    /** GET /api/admin/reports/holds - pesanan yang sedang MENAHAN stok (belum bayar). */
     public static function holds(array $params, ?array $user): void
     {
         Transactions::refreshExpired();
@@ -78,7 +75,6 @@ final class ReportController
             SQL));
     }
 
-    /** GET /api/admin/reports/restock - barang yang perlu dipesan ke supplier (CTE bertingkat). */
     public static function restock(array $params, ?array $user): void
     {
         Http::ok(Db::all(<<<'SQL'
@@ -120,7 +116,6 @@ final class ReportController
             SQL));
     }
 
-    /** GET /api/admin/reports/dead-stock - barang bermodal tertahan yang belum pernah terjual (NOT EXISTS). */
     public static function deadStock(array $params, ?array $user): void
     {
         Http::ok(Db::all(<<<'SQL'
@@ -137,7 +132,6 @@ final class ReportController
             SQL));
     }
 
-    /** GET /api/admin/reports/kartu-stok?product_id=1&limit=50 - riwayat keluar-masuk satu barang. */
     public static function kartuStok(array $params, ?array $user): void
     {
         $pid = Http::intQuery('product_id', 0, 0, 2000000000);
@@ -155,7 +149,6 @@ final class ReportController
         ));
     }
 
-    /** GET /api/admin/reports/audit-stok - stok tercatat harus sama dengan jumlah riwayat (hasil benar: kosong). */
     public static function auditStok(array $params, ?array $user): void
     {
         Http::ok(Db::all(<<<'SQL'
@@ -169,13 +162,11 @@ final class ReportController
             SQL));
     }
 
-    /** GET /api/admin/reports/profit?bulan=6 - laba rugi bulanan. */
     public static function profitReport(array $params, ?array $user): void
     {
         Http::ok(self::profit(Http::intQuery('bulan', 6, 1, 36)));
     }
 
-    /** GET /api/admin/reports/top-products?hari=30&min=3&limit=5 */
     public static function topProductsReport(array $params, ?array $user): void
     {
         Http::ok(self::topProducts(
@@ -185,13 +176,11 @@ final class ReportController
         ));
     }
 
-    /** GET /api/admin/reports/by-category */
     public static function byCategoryReport(array $params, ?array $user): void
     {
         Http::ok(self::byCategory());
     }
 
-    /** GET /api/admin/reports/top-customers - belanja di atas rata-rata (CTE + subquery). */
     public static function topCustomers(array $params, ?array $user): void
     {
         Http::ok(Db::all(<<<'SQL'
@@ -210,7 +199,6 @@ final class ReportController
             SQL));
     }
 
-    /** GET /api/admin/reports/suppliers?min=1000000 - rekap pembelian per supplier. */
     public static function supplierRecap(array $params, ?array $user): void
     {
         Http::ok(Db::all(
@@ -228,8 +216,6 @@ final class ReportController
             ['min' => Http::intQuery('min', 1000000, 0, 2000000000)]
         ));
     }
-
-    // ---------- query bersama ----------
 
     private static function topProducts(int $days, int $min, int $limit): array
     {

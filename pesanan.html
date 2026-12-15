@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pesanan Dibuat - Sumber Lancar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/responsive.css" />
   <script src="js/config.js"></script>
@@ -13,13 +14,12 @@
   <script src="js/include.js" defer></script>
   <script src="js/pesanan.js" defer></script>
 </head>
-<body data-page="keranjang" data-auth="client">
+<body data-page="keranjang" data-auth="shopper">
 
   <div data-include="header"></div>
 
   <main class="order-done">
 
-    <!-- Konfirmasi setelah tombol Checkout di keranjang -->
     <section class="order-card" id="order-card" hidden aria-labelledby="order-title">
       <div class="order-card__stripe" aria-hidden="true"></div>
 
@@ -54,7 +54,6 @@
       </div>
     </section>
 
-    <!-- Dibuka langsung tanpa pesanan baru -->
     <section class="cart2__empty" id="order-none" hidden>
       <img src="assets/icons/package-gray.svg" alt="" width="64" height="64" />
       <p>Belum ada pesanan baru untuk ditampilkan.</p>

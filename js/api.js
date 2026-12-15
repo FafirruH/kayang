@@ -1,15 +1,3 @@
-/* ==========================================================================
-   api.js - klien API ke backend PHP (muat setelah js/config.js)
-
-   - Semua permintaan memakai cookie sesi (credentials: "include").
-   - Balasan sukses : { data, meta? }   Balasan galat: ApiError(message, status, details)
-   - Perubahan stok di satu tab memberi tahu tab lain (katalog / tabel stok) lewat
-     event "storage", ditambah penyegaran otomatis berkala, sehingga tampilan
-     selalu mengikuti isi database.
-
-   API: window.SLApi
-   ========================================================================== */
-
 (function (global) {
   "use strict";
 
@@ -41,7 +29,6 @@
   function request(method, path, query, body, options, isFormData) {
     var init = { method: method, credentials: "include", headers: { Accept: "application/json" } };
     if (options && options.signal) init.signal = options.signal;
-    // GET tanpa Content-Type = "simple request" (tanpa preflight CORS, lebih cepat)
     if (method !== "GET") {
       if (isFormData) {
         init.headers["X-Requested-With"] = "XMLHttpRequest";
@@ -66,11 +53,18 @@
             err.details
           );
           if (res.status === 401) {
-            unauthorizedHandlers.forEach(function (fn) { try { fn(apiError); } catch (e) { /* abaikan */ } });
+            unauthorizedHandlers.forEach(function (fn) { try { fn(apiError); } catch (e) { } });
           }
           throw apiError;
         }
-        return json || { data: null };
+        if (!json || typeof json !== "object" || Array.isArray(json) ||
+            !Object.prototype.hasOwnProperty.call(json, "data")) {
+          throw new ApiError(
+            "Respons server tidak valid. Perubahan belum dapat dikonfirmasi.",
+            res.status
+          );
+        }
+        return json;
       });
     }, function (error) {
       if (error && error.name === "AbortError") throw error;
@@ -95,10 +89,47 @@
     });
   }
 
-  /* ---------- Utilitas ---------- */
   function money(value) {
     var n = Math.round(Number(value) || 0);
     return "Rp " + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  function escHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  var STATUS_CLASS = { PENDING: "badge--pending", COMPLETED: "badge--done", CANCELLED: "badge--off", EXPIRED: "badge--off" };
+  var STATUS_TEXT  = { PENDING: "Pending", COMPLETED: "Selesai", CANCELLED: "Dibatalkan", EXPIRED: "Kedaluwarsa" };
+  var TYPE_TEXT    = { OUT: "Penjualan", IN: "Pembelian", ADJ_IN: "Koreksi +", ADJ_OUT: "Koreksi -" };
+  var STOCK_BADGE  = {
+    "Tersedia": ["stock--ready", "Stok Tersedia"],
+    "Menipis":  ["stock--low",   "Stok Menipis"],
+    "Habis":    ["stock--empty", "Stok Habis"]
+  };
+
+  function statusBadgeClass(status) {
+    return "badge " + (STATUS_CLASS[status] || "badge--pending");
+  }
+
+  function statusLabel(status) {
+    return STATUS_TEXT[status] || status;
+  }
+
+  function typeLabel(type) {
+    return TYPE_TEXT[type] || type;
+  }
+
+  function stockBadge(statusStok) {
+    var pair = STOCK_BADGE[statusStok] || STOCK_BADGE["Tersedia"];
+    return { cls: pair[0], text: pair[1] };
+  }
+
+  function shortDate(ts) {
+    return ts ? new Date(ts).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-";
   }
 
   function debounce(fn, ms) {
@@ -111,10 +142,8 @@
     };
   }
 
-  /* ---------- Sinkron stok antar tab / perangkat ---------- */
-  // Dipanggil setelah admin mengubah stok; tab lain (mis. katalog) langsung menyegarkan diri.
   function notifyStockChanged() {
-    try { localStorage.setItem(STOCK_KEY, String(Date.now())); } catch (e) { /* abaikan */ }
+    try { localStorage.setItem(STOCK_KEY, String(Date.now())); } catch (e) { }
   }
 
   function onStockChanged(callback) {
@@ -123,7 +152,6 @@
     });
   }
 
-  // Jalankan fn berkala selama tab terlihat, dan seketika saat tab kembali dibuka.
   function autoRefresh(fn, ms) {
     setInterval(function () { if (!document.hidden) fn(); }, ms || 30000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) fn(); });
@@ -146,6 +174,12 @@
     },
     onUnauthorized: function (fn) { unauthorizedHandlers.push(fn); },
     money: money,
+    escHtml: escHtml,
+    statusBadgeClass: statusBadgeClass,
+    statusLabel: statusLabel,
+    typeLabel: typeLabel,
+    stockBadge: stockBadge,
+    shortDate: shortDate,
     debounce: debounce,
     notifyStockChanged: notifyStockChanged,
     onStockChanged: onStockChanged,

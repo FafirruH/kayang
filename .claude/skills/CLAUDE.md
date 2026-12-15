@@ -1,0 +1,3 @@
+## Mandatory Engineering Protocol
+- **Strict Enforcement:** Whenever performing code review, debugging, refactoring, optimization, or writing multi-file features, you MUST load and strictly obey the `code-debloat` skill (`~/.claude/skills/code-debloat/SKILL.md`) before proposing or editing any code.
+- **No Silent Skips:** Never bypass the 6-point audit or omit the mandatory Verification Gate at the end of your response.

@@ -5,13 +5,6 @@ config.local/
 # Dependency Python (jika ada)
 .venv/
 
-# Agent & IDE config
-.agent/
-.agents/
-.claude/
-.config/
-skills-lock.json
-
 # Environment variables (berisi API key, secret, dll)
 .env
 .env.*
@@ -71,3 +64,7 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Vercel
+.vercel/
+!/.env.example

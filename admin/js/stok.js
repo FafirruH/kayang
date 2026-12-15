@@ -1,19 +1,11 @@
-/* ==========================================================================
-   admin/js/stok.js — Daftar stok dan kartu stok (SLDataTable)
-   ========================================================================== */
-
 (function () {
   "use strict";
 
   if (!window.SLApi)       { console.error("[stok.js] SLApi belum dimuat"); return; }
   if (!window.SLDataTable) { console.error("[stok.js] datatable.js belum dimuat"); return; }
 
-  function money(n) { return "Rp " + parseInt(n, 10).toLocaleString("id-ID"); }
-  function esc(s) {
-    return String(s || "")
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
+  var money = SLApi.money;
+  var esc = SLApi.escHtml;
 
   var dt = new SLDataTable({
     tableId:    "stok-table",
@@ -49,7 +41,7 @@
           '<td data-label="Aksi" class="data-table__actions">' +
             '<span class="row-actions">' +
               window.SLActions.button("edit", {
-                tag: "a", href: "stok-form.html?id=" + p.product_id,
+                tag: "a", href: "stok.html?id=" + p.product_id,
                 tip: "Edit data barang", label: "Edit " + p.nama_barang
               }) +
               (p.aktif
@@ -68,7 +60,6 @@
     }
   });
 
-  /* Hapus barang (soft-delete) via delegasi */
   var tbody = document.querySelector("#stok-table tbody");
   if (tbody) {
     tbody.addEventListener("click", function (e) {
@@ -261,6 +252,8 @@
       if (kartuSelect && kartuSelect.value) loadKartuStok(kartuSelect.value);
     });
   }
+
+  window.addEventListener("stok:changed", function () { dt.load(); });
 
   dt.load();
 })();

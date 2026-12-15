@@ -8,11 +8,10 @@ use App\Http;
 use App\HttpException;
 use App\ProductFilter;
 
-/** Endpoint publik: katalog sparepart. */
 final class CatalogController
 {
-    /** GET /api/health */
-    public static function health(array $params, ?array $user): void
+
+    public static function health(): void
     {
         $ok = true;
         try {
@@ -23,11 +22,7 @@ final class CatalogController
         Http::ok(['status' => $ok ? 'ok' : 'db_error'], null, $ok ? 200 : 503);
     }
 
-    /**
-     * GET /api/products?q=&jenis=&page=&per_page=
-     * Label stok memakai stok TERSEDIA (stok fisik dikurangi yang tertahan pesanan belum bayar).
-     */
-    public static function products(array $params, ?array $user): void
+    public static function products(): void
     {
         [$page, $per, $off] = Http::paging();
         [$where, $args]     = ProductFilter::build(false);
@@ -45,8 +40,7 @@ final class CatalogController
         Http::ok($rows, Http::meta($page, $per, $total));
     }
 
-    /** GET /api/products/{id} - detail satu barang aktif (halaman detail produk). */
-    public static function product(array $params, ?array $user): void
+    public static function product(array $params): void
     {
         $row = Db::one(
             'SELECT product_id, kode_barang, nama_barang, jenis_barang, merk, harga_jual, tersedia, status_stok,
@@ -61,8 +55,7 @@ final class CatalogController
         Http::ok($row);
     }
 
-    /** GET /api/categories - untuk chip filter katalog. */
-    public static function categories(array $params, ?array $user): void
+    public static function categories(): void
     {
         Http::ok(Db::all(
             'SELECT jenis_barang AS jenis, COUNT(*) AS jumlah

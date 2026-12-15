@@ -5,7 +5,6 @@ namespace App;
 
 final class Http
 {
-    // ---------- Respons ----------
 
     public static function json(mixed $data, int $status = 200): never
     {
@@ -40,7 +39,6 @@ final class Http
         self::json(['error' => $err], $status);
     }
 
-    /** Ubah timestamp PostgreSQL ("2026-10-21 10:00:00+07") menjadi ISO 8601 agar mudah di-parse JavaScript. */
     private static function normalize(mixed $v): mixed
     {
         if (is_array($v)) {
@@ -57,9 +55,27 @@ final class Http
         return $v;
     }
 
-    // ---------- Permintaan ----------
+    public static function isHttps(): bool
+    {
+        if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+            return true;
+        }
+        return strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    }
 
-    /** Body JSON (object). Kosong -> []. */
+    public static function clientIp(): string
+    {
+        $onVercel = getenv('VERCEL') !== false || getenv('VERCEL_ENV') !== false;
+        $fwd = (string) ($_SERVER['HTTP_X_VERCEL_FORWARDED_FOR'] ?? '');
+        if ($onVercel && $fwd !== '') {
+            $ip = trim(explode(',', $fwd)[0]);
+            if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+                return $ip;
+            }
+        }
+        return (string) ($_SERVER['REMOTE_ADDR'] ?? '-');
+    }
+
     public static function body(): array
     {
         static $cache = null;
@@ -95,7 +111,6 @@ final class Http
         return max($min, min($max, (int) $v));
     }
 
-    /** @return array{0:int,1:int,2:int} [halaman, per_halaman, offset] */
     public static function paging(): array
     {
         $max  = (int) Config::get('app.max_per_page', 50);
@@ -114,25 +129,33 @@ final class Http
         ];
     }
 
-    public static function cors(): void
-    {
+    public static function cors(
+        ?string $methods = null,
+        ?string $headers = null,
+        bool $allowSameOrigin = false
+    ): bool {
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
         $allowed = Config::get('app.allowed_origins', []);
-        if ($origin !== '' && is_array($allowed) && in_array($origin, $allowed, true)) {
+        $originAllowed = $origin !== '' && is_array($allowed) && in_array($origin, $allowed, true);
+
+        if (!$originAllowed && $allowSameOrigin && $origin !== '') {
+            $host = $_SERVER['HTTP_HOST'] ?? '';
+            $originAllowed = $host !== ''
+                && hash_equals((self::isHttps() ? 'https://' : 'http://') . $host, $origin);
+        }
+
+        header('Vary: Origin');
+
+        if ($originAllowed) {
             header('Access-Control-Allow-Origin: ' . $origin);
             header('Access-Control-Allow-Credentials: true');
-            header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
-            header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-            header('Vary: Origin');
+            header('Access-Control-Allow-Headers: ' . ($headers ?? 'Content-Type, X-Requested-With'));
+            header('Access-Control-Allow-Methods: ' . ($methods ?? 'GET, POST, PUT, PATCH, DELETE, OPTIONS'));
         }
+
+        return $originAllowed;
     }
 
-    // ---------- Galat database ----------
-
-    /**
-     * Pesan trigger/fungsi di database (mis. "Stok tersedia ... tidak cukup") sudah berbahasa
-     * Indonesia dan aman ditampilkan. Pesan constraint bawaan PostgreSQL dipetakan ke teks ramah.
-     */
     public static function fromPdo(\PDOException $e): never
     {
         $state = (string) ($e->errorInfo[0] ?? $e->getCode());
@@ -140,7 +163,7 @@ final class Http
         $msg   = trim(explode("\n", preg_replace('/^ERROR:\s+/', '', $raw) ?? $raw)[0]);
 
         switch ($state) {
-            case '23505': // unique_violation
+            case '23505':
                 $map = [
                     'users_username_key'              => 'Username sudah dipakai',
                     'products_kode_barang_key'        => 'Kode barang sudah dipakai',
@@ -151,7 +174,7 @@ final class Http
                 preg_match('/unique constraint "([^"]+)"/', $msg, $m);
                 self::error($map[$m[1] ?? ''] ?? 'Data sudah ada', 409);
 
-            case '23503': // foreign_key_violation
+            case '23503':
                 if (str_contains($msg, 'violates foreign key constraint')) {
                     if (str_starts_with($msg, 'insert or update')) {
                         self::error('Referensi data tidak valid', 422);
@@ -160,7 +183,7 @@ final class Http
                 }
                 self::error($msg, 422);
 
-            case '23514': // check_violation
+            case '23514':
                 if (str_contains($msg, 'violates check constraint')) {
                     $map = [
                         'ck_supplier'       => 'Pembelian (IN) wajib memiliki supplier',
@@ -178,12 +201,12 @@ final class Http
                 }
                 self::error($msg, 422);
 
-            case '22023': // invalid_parameter_value (mis. keranjang kosong)
+            case '22023':
                 self::error($msg, 422);
 
-            case '23502': // not_null_violation
-            case '22P02': // invalid_text_representation
-            case '22003': // numeric_value_out_of_range
+            case '23502':
+            case '22P02':
+            case '22003':
                 self::error('Format data tidak valid', 422);
         }
 

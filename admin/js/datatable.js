@@ -1,25 +1,3 @@
-/* ==========================================================================
-   admin/js/datatable.js — DataTable utility (vanilla JS, server-side)
-   Fitur: search + debounce, sort kolom, pagination cerdas, row count.
-
-   Pemakaian:
-     var dt = new SLDataTable({
-       tableId:  "stok-table",       // id <table>
-       searchId: "stok-search",      // id <input> pencarian (opsional)
-       paginId:  "stok-pagination",  // id kontainer pagination (opsional)
-       countId:  "stok-count",       // id elemen row count (opsional)
-       colspan:  5,                  // jumlah kolom untuk empty/loading row
-       per:      15,                 // baris per halaman
-       defaultSort:  "nama_barang",  // kolom sort awal (opsional)
-       defaultOrder: "asc",          // arah sort awal (opsional)
-       emptyText: "Tidak ada data.", // teks kosong custom (opsional)
-       params: function() { return { role: state.role }; }, // param tambahan
-       fetch:     function(params) { return SLApi.get("/api/...", params); },
-       renderRow: function(item)   { return "<tr>...</tr>"; }
-     });
-     dt.load();  // panggil pertama kali secara manual
-   ========================================================================== */
-
 (function (global) {
   "use strict";
 
@@ -36,7 +14,6 @@
     this._init();
   }
 
-  /* ── Init: pasang event listener ───────────────────────────────────────── */
   SLDataTable.prototype._init = function () {
     var self = this;
     var cfg  = this.cfg;
@@ -46,13 +23,11 @@
     this.searchEl= cfg.searchId ? document.getElementById(cfg.searchId) : null;
     this.countEl = cfg.countId  ? document.getElementById(cfg.countId)  : null;
 
-    /* Sort header */
     var ths = document.querySelectorAll("#" + cfg.tableId + " thead th[data-sort]");
     ths.forEach(function (th) {
       th.classList.add("sortable-col");
       th.setAttribute("tabindex", "0");
       th.setAttribute("role", "button");
-      // buat span indikator
       var ind = document.createElement("span");
       ind.className = "sort-ind";
       ind.setAttribute("aria-hidden", "true");
@@ -65,7 +40,6 @@
       });
     });
 
-    /* Search */
     if (this.searchEl) {
       var timer;
       this.searchEl.addEventListener("input", function () {
@@ -75,7 +49,6 @@
       });
     }
 
-    /* Pagination */
     if (this.paginEl) {
       this.paginEl.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-page]");
@@ -86,7 +59,6 @@
     }
   };
 
-  /* ── Sort ──────────────────────────────────────────────────────────────── */
   SLDataTable.prototype._toggleSort = function (key) {
     if (this.state.sort === key) {
       this.state.order = this.state.order === "asc" ? "desc" : "asc";
@@ -115,7 +87,6 @@
     });
   };
 
-  /* ── Pagination ─────────────────────────────────────────────────────────── */
   SLDataTable.prototype._renderPagination = function (meta) {
     var total   = Number(meta.total) || 0;
     var current = Number(meta.page)  || 1;
@@ -130,11 +101,9 @@
 
     var html = "";
 
-    /* Tombol ← */
     html += '<button class="page-btn" data-page="' + (current - 1) + '"' +
       (current <= 1 ? " disabled" : "") + ' aria-label="Halaman sebelumnya">&#8592;</button>';
 
-    /* Nomor halaman (maks 5 di sekitar current) */
     var start = Math.max(1, current - 2);
     var end   = Math.min(pages, current + 2);
 
@@ -151,7 +120,6 @@
       html += '<button class="page-btn" data-page="' + pages + '">' + pages + "</button>";
     }
 
-    /* Tombol → */
     html += '<button class="page-btn" data-page="' + (current + 1) + '"' +
       (current >= pages ? " disabled" : "") + ' aria-label="Halaman berikutnya">&#8594;</button>';
 
@@ -180,7 +148,6 @@
     });
   }
 
-  /* ── Load ──────────────────────────────────────────────────────────────── */
   SLDataTable.prototype.load = function () {
     var self    = this;
     var cfg     = this.cfg;
@@ -195,7 +162,6 @@
 
     this._updateSortUI();
 
-    /* Bangun params */
     var params = {
       q:     this.state.q     || undefined,
       sort:  this.state.sort  || undefined,
@@ -203,7 +169,6 @@
       page:  this.state.page,
       per_page: this.state.per
     };
-    /* Merge params tambahan dari cfg.params() */
     if (cfg.params) {
       var extra = typeof cfg.params === "function" ? cfg.params() : cfg.params;
       Object.keys(extra).forEach(function (k) {
@@ -230,7 +195,6 @@
           return;
         }
 
-        /* Client-side sort sebagai fallback (jika backend tidak mendukung) */
         if (self.state.sort) {
           var key = self.state.sort;
           var asc = self.state.order === "asc";

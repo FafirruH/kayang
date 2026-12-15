@@ -1,4 +1,3 @@
-/* Themed confirmation and notice dialogs shared by admin pages. */
 (function () {
   "use strict";
 

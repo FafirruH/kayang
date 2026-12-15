@@ -1,10 +1,9 @@
--- Fresh install / clean database: skrip ini menghapus objek lama lalu membuat skema lengkap
--- tanpa data dummy, hanya berisi 1 akun ADMIN awal.
 SET TIME ZONE 'Asia/Jakarta';
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 DROP VIEW     IF EXISTS v_laporan_laba_rugi, v_laporan_adj_out, v_kartu_stok, v_transaksi_header, v_stok_barang CASCADE;
-DROP TABLE    IF EXISTS transaction_detail_costs, inventory_batches, transaction_details, transactions, products, suppliers, users CASCADE;
+DROP TABLE    IF EXISTS product_images, rate_limit_hits, app_settings, app_sessions,
+                                transaction_detail_costs, inventory_batches, transaction_details, transactions, products, suppliers, users CASCADE;
 DROP SEQUENCE IF EXISTS seq_faktur_out, seq_faktur_in, seq_faktur_adj;
 DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer, integer);
 DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer);
@@ -19,10 +18,6 @@ DROP FUNCTION IF EXISTS fn_detail_terkunci();
 CREATE SEQUENCE seq_faktur_out START 1;
 CREATE SEQUENCE seq_faktur_in  START 1;
 CREATE SEQUENCE seq_faktur_adj START 1;
-
--- =============================================================================
--- TABLES & INDEXES
--- =============================================================================
 
 CREATE TABLE users (
   id              SERIAL       PRIMARY KEY,
@@ -141,9 +136,33 @@ CREATE TABLE transaction_detail_costs (
 );
 CREATE INDEX idx_transaction_detail_costs_batch ON transaction_detail_costs (id_batch);
 
--- =============================================================================
--- TRIGGERS & FUNCTIONS
--- =============================================================================
+CREATE TABLE IF NOT EXISTS app_sessions (
+  id              VARCHAR(128) PRIMARY KEY,
+  data            TEXT         NOT NULL DEFAULT '',
+  diperbarui_pada TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_app_sessions_updated ON app_sessions (diperbarui_pada);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  kunci           VARCHAR(50) PRIMARY KEY,
+  nilai           TEXT        NOT NULL,
+  diperbarui_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS rate_limit_hits (
+  kunci TEXT        NOT NULL,
+  waktu TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limit_hits ON rate_limit_hits (kunci, waktu);
+
+CREATE TABLE IF NOT EXISTS product_images (
+  nama_file       VARCHAR(40)  PRIMARY KEY,
+  id_barang       INTEGER      NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+  mime            VARCHAR(30)  NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
+  data            BYTEA        NOT NULL,
+  dibuat_pada     TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_product_images_product ON product_images (id_barang);
 
 CREATE FUNCTION fn_transaksi_awal() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -445,10 +464,6 @@ CREATE TRIGGER trg_transaksi_ubah_status
   WHEN (OLD.status IS DISTINCT FROM NEW.status)
   EXECUTE FUNCTION fn_transaksi_ubah_status();
 
--- =============================================================================
--- VIEWS
--- =============================================================================
-
 CREATE VIEW v_stok_barang AS
 SELECT x.*,
        CASE
@@ -575,10 +590,6 @@ LEFT JOIN biaya b  ON b.id_transaksi = t.id
 WHERE t.tipe_transaksi = 'ADJ_OUT'
   AND t.status = 'COMPLETED';
 
--- =============================================================================
--- HELPER FUNCTIONS
--- =============================================================================
-
 CREATE FUNCTION expire_pending() RETURNS INTEGER
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -631,10 +642,6 @@ BEGIN
   RETURN QUERY SELECT v_id, v_no, v_exp, v_subtotal;
 END $$;
 
--- =============================================================================
--- INITIAL ADMIN ACCOUNT ONLY
--- =============================================================================
-
 DO $$
 DECLARE
   v_admin_password TEXT := encode(gen_random_bytes(24), 'hex');
@@ -645,7 +652,7 @@ BEGIN
     'admin',
     crypt(v_admin_password, gen_salt('bf', 12)),
     'Admin Utama',
-    '62895326202002',
+    '6285804600649',
     'Jl. Brantas No.26, Ngaglik, Kec. Batu, Kota Batu, Jawa Timur 65311',
     'ADMIN'
   );
@@ -655,7 +662,7 @@ END $$;
 SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
 ANALYZE;
 
--- kalau ingin mengubah kata sandi admin, jalankan perintah berikut di psql (ganti PASSWORD_BARU_YANG_KUAT dengan kata sandi baru yang kuat):
+-- (PENTING !) kalau ingin mengubah kata sandi admin, jalankan perintah berikut di psql (ganti PASSWORD_BARU_YANG_KUAT dengan kata sandi baru yang kuat):
 
 --UPDATE users
 --SET kata_sandi_hash = crypt('PASSWORD_BARU_YANG_KUAT', gen_salt('bf', 12))

@@ -1,14 +1,7 @@
-/* ==========================================================================
-   js/panggilan.js — Form panggil montir → kirim via WhatsApp
-   - Ambil nomor & format pesan dari API config
-   - Validasi semua field
-   - Buka wa.me dengan pesan terisi otomatis
-   ========================================================================== */
-
 (function () {
   "use strict";
 
-  var WA_NUMBER  = (window.SL_CONFIG && window.SL_CONFIG.WA_NUMBER) || "62895326202002";
+  var WA_NUMBER  = (window.SL_CONFIG && window.SL_CONFIG.WA_NUMBER) || "6285804600649";
 
   var form    = document.querySelector(".call-form");
   var btnSend = form ? form.querySelector(".btn-send") : null;
@@ -20,82 +13,42 @@
     .then(function (data) { config = data; })
     .catch(function () { config = { wa_number: WA_NUMBER, format_panggilan: null }; });
 
-  // ── Error helpers ─────────────────────────────────────────────────────────
-  function setError(input, msg) {
-    var id    = input.id + "-error";
-    var errEl = document.getElementById(id);
-    if (!errEl) return;
-    if (msg) {
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", id);
-      errEl.textContent = msg;
-      errEl.hidden = false;
-    } else {
-      input.removeAttribute("aria-invalid");
-      input.removeAttribute("aria-describedby");
-      errEl.hidden = true;
-    }
-  }
+  var validator = window.SLValidate ? SLValidate.attach(form, [
+    { name: "nama", required: true, requiredMessage: "Nama lengkap wajib diisi.",
+      validate: function (v) { return SLValidate.isName(v.trim(), 2, 100) ? "" : "Nama lengkap harus 2-100 karakter."; } },
+    { name: "alamat", required: true, requiredMessage: "Alamat / lokasi wajib diisi.",
+      validate: function (v) { return SLValidate.cpLen(v.trim()) > 500 ? "Alamat maksimal 500 karakter." : ""; } },
+    { name: "kendaraan", required: true, requiredMessage: "Kendaraan wajib diisi.",
+      validate: function (v) { return SLValidate.cpLen(v.trim()) > 100 ? "Kendaraan maksimal 100 karakter." : ""; } },
+    { name: "keluhan", required: true, requiredMessage: "Keluhan wajib diisi.",
+      validate: function (v) { return SLValidate.cpLen(v.trim()) > 1000 ? "Keluhan maksimal 1000 karakter." : ""; } }
+  ]) : null;
 
-  function clearAllErrors() {
-    ["nama", "alamat", "motor", "keluhan"].forEach(function (name) {
-      var el = form.elements[name];
-      if (el) setError(el, "");
-    });
-  }
-
-  // ── Live clear ────────────────────────────────────────────────────────────
-  ["nama", "alamat", "motor", "keluhan"].forEach(function (name) {
-    var el = form.elements[name];
-    if (el) {
-      el.addEventListener("input", function () { setError(el, ""); });
-    }
-  });
-
-  // ── Validasi ──────────────────────────────────────────────────────────────
-  function validate() {
-    var first = null;
-
-    function check(name, msg) {
-      var el = form.elements[name];
-      setError(el, msg);
-      if (msg && !first) first = el;
-    }
-
-    check("nama",    form.elements.nama.value.trim()    ? "" : "Nama lengkap wajib diisi.");
-    check("alamat",  form.elements.alamat.value.trim()  ? "" : "Alamat / lokasi wajib diisi.");
-    check("motor",   form.elements.motor.value.trim()   ? "" : "Jenis motor wajib diisi.");
-    check("keluhan", form.elements.keluhan.value.trim() ? "" : "Keluhan wajib diisi.");
-
-    if (first) first.focus();
-    return !first;
-  }
-
-  // ── Build pesan WA ────────────────────────────────────────────────────────
   function buildMessage() {
     var nama    = form.elements.nama.value.trim();
     var alamat  = form.elements.alamat.value.trim();
-    var motor   = form.elements.motor.value.trim();
+    var kendaraan = form.elements.kendaraan.value.trim();
     var keluhan = form.elements.keluhan.value.trim();
 
     var template = (config && config.format_panggilan)
       ? config.format_panggilan
-      : "Halo Admin Sumber Lancar, saya ingin memanggil montir:\n\nNama: {nama}\nLokasi: {alamat}\nJenis Motor: {motor}\nKeluhan: {keluhan}\n\nMohon segera dibantu. Terima kasih.";
+      : "Halo Admin Sumber Lancar, saya ingin memanggil montir:\n\nNama: {nama}\nLokasi: {alamat}\nKendaraan: {kendaraan}\nKeluhan: {keluhan}\n\nMohon segera dibantu. Terima kasih.";
 
     return template
       .replace(/\{nama\}/g,    nama)
       .replace(/\{alamat\}/g,  alamat)
-      .replace(/\{motor\}/g,   motor)
-      .replace(/\{keluhan\}/g, keluhan);
+      .replace(/\{kendaraan\}/g, kendaraan)
+      .replace(/\{motor\}/g,   kendaraan)
+      .replace(/\{keluhan\}/g, keluhan)
+      .replace(/Jenis Kendaraan:/gi, "Kendaraan:") +
+      "\n\nSetelah mengirim pesan pemanggilan ini, silakan bagikan lokasi Anda lewat Share location atau Live location di WhatsApp.";
   }
 
-  // ── Submit ────────────────────────────────────────────────────────────────
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    clearAllErrors();
-    if (!validate()) return;
+    if (validator && !validator.validateAll()) return;
 
-    var number  = (config && config.wa_number) ? config.wa_number : "62895326202002";
+    var number  = (config && config.wa_number) ? config.wa_number : "6285804600649";
     var message = buildMessage();
     var url     = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
 

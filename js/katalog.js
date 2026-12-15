@@ -1,7 +1,3 @@
-/* ==========================================================================
-   js/katalog.js — Katalog produk dinamis dari API
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -17,7 +13,6 @@
   var state = { q: "", jenis: "semua", loading: false };
   var products = null;
 
-  // ── Render ─────────────────────────────────────────────────────────────────
   function waLink(nama) {
     var text = encodeURIComponent(
       "Halo Admin, saya ingin tanya/beli " + nama
@@ -26,18 +21,11 @@
   }
 
   function stockBadge(statusStok) {
-    var map = {
-      "Tersedia": ["stock--ready",   "Stok Tersedia"],
-      "Menipis":  ["stock--low",     "Stok Menipis"],
-      "Habis":    ["stock--empty",   "Stok Habis"],
-    };
-    var pair = map[statusStok] || map["Tersedia"];
-    return '<span class="stock ' + pair[0] + '">' + pair[1] + "</span>";
+    var pair = SLApi.stockBadge(statusStok);
+    return '<span class="stock ' + pair.cls + '">' + pair.text + "</span>";
   }
 
-  function formatRupiah(n) {
-    return "Rp " + parseInt(n, 10).toLocaleString("id-ID");
-  }
+  var formatRupiah = SLApi.money;
 
   function cardHTML(p) {
     var habis = p.status_stok === "Habis";
@@ -107,14 +95,15 @@
     });
     grid.querySelectorAll("[data-requires-login]").forEach(function (el) {
       el.addEventListener("click", function (event) {
-        var user = window.SLAuth && SLAuth.getCurrentUser();
-        if (user && user.role === "client") return;
+        var auth = window.SLAuth;
+        var user = auth && auth.getCurrentUser();
+        if (auth && auth.canShop(user)) return;
         event.preventDefault();
         if (user) {
-          SLAuth.showNotice("Akun admin tidak dapat memakai fitur belanja.");
+          auth.showNotice("Akun admin tidak dapat memakai fitur belanja.");
           return;
         }
-        window.location.href = SLAuth.loginUrl(SLAuth.currentPath());
+        if (auth) window.location.href = auth.loginUrl(auth.currentPath());
       });
     });
   }
@@ -136,13 +125,7 @@
       });
   }
 
-  function escHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
+  var escHtml = SLApi.escHtml;
 
   function loadCategories() {
     if (!filters || !window.SLApi) return;
@@ -165,7 +148,6 @@
       });
   }
 
-  // ── Fetch & tampilkan ─────────────────────────────────────────────────────
   function load() {
     if (state.loading) return;
     if (!window.SLApi) {
@@ -186,7 +168,6 @@
       .then(function (json) {
         state.loading = false;
 
-        // Backend baru: { data: [...], meta: {...} }
         products = Array.isArray(json.data) ? json.data : (json.data && json.data.items) || [];
         renderProducts();
       })
@@ -198,7 +179,6 @@
       });
   }
 
-  // ── Filter chip ───────────────────────────────────────────────────────────
   if (filters) {
     filters.addEventListener("click", function (event) {
       var chip = event.target.closest(".chip[data-filter]");
@@ -213,7 +193,6 @@
     });
   }
 
-  // ── Pencarian (debounce 300ms) ────────────────────────────────────────────
   if (search) {
     var timer;
     search.addEventListener("input", function () {
@@ -225,7 +204,6 @@
     });
   }
 
-  // ── Tambah ke keranjang ───────────────────────────────────────────────────
   grid.addEventListener("click", function (e) {
     var btn = e.target.closest(".btn-cart");
     if (!btn) return;
@@ -241,7 +219,7 @@
       window.location.href = auth.loginUrl(auth.currentPath());
       return;
     }
-    if (user.role !== "client") {
+    if (!auth.canShop(user)) {
       auth.showNotice("Akun admin tidak dapat memakai fitur belanja. Masuk dengan akun client.");
       return;
     }
@@ -254,7 +232,6 @@
       qty: 1
     });
 
-    // Umpan balik singkat pada tombol
     var orig = btn.querySelector("span").textContent;
     btn.querySelector("span").textContent = "Ditambahkan!";
     btn.disabled = true;
@@ -264,8 +241,10 @@
     }, 1200);
   });
 
-  // ── Muat pertama kali ─────────────────────────────────────────────────────
   loadCategories();
   loadWhatsAppConfig();
   load();
 })();
+document.querySelectorAll("form.search").forEach(function (f) {
+  f.addEventListener("submit", function (e) { e.preventDefault(); });
+});

@@ -1,11 +1,3 @@
-/* ==========================================================================
-   admin/js/stok-form.js — modal tambah / edit barang (SLApi)
-   - stok.html             → mode Tambah
-   - stok.html?id=3        → mode Edit
-   Catatan: stok TIDAK bisa diubah langsung via edit — gunakan penyesuaian
-   stok (stock-adjustments) atau transaksi barang masuk.
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -23,7 +15,6 @@
   var addBtn   = document.getElementById("btn-add-product");
   var closeBtn = document.getElementById("product-form-close");
   var cancelBtn = document.getElementById("product-form-cancel");
-  var kodeWrap = document.getElementById("kode-wrap");
   var imageInput = form.elements.gambar;
   var cameraInput = document.getElementById("gambar-kamera");
   var cameraButton = document.getElementById("gambar-camera-button");
@@ -59,10 +50,8 @@
   var params = new URLSearchParams(window.location.search);
   var id = params.get("id");
 
-  /* ── Input kategori bebas ──────────────────────────────────────────────── */
   var katSelect = document.getElementById("kategori-select");
 
-  /* ── Status helpers ────────────────────────────────────────────────────── */
   function showStatus(kind, text) {
     statusEl.className   = "form-status form-status--" + kind;
     statusEl.textContent = text;
@@ -84,7 +73,7 @@
   }
 
   function clearErrors() {
-    ["kode_barang", "nama_barang", "jenis_barang", "harga_jual_default", "gambar"].forEach(function (n) {
+    ["nama_barang", "jenis_barang", "harga_jual_default", "gambar"].forEach(function (n) {
       setError(n, "");
     });
   }
@@ -311,14 +300,29 @@
     submitEl.textContent = "Simpan Barang";
     submitEl.disabled = false;
     document.title = "Tambah Barang - Admin Sumber Lancar";
-    if (kodeWrap) kodeWrap.hidden = false;
     var stokInfo = document.getElementById("stok-info");
     if (stokInfo) stokInfo.hidden = true;
     statusEl.hidden = true;
     if (modal) modal.hidden = false;
   }
 
+  function openEditModal(editId) {
+    id = String(editId);
+    closeCropEditor(true);
+    form.reset();
+    selectedImageFile = null;
+    imageInputError = null;
+    clearErrors();
+    showSavedImage(null);
+    titleEl.textContent = "Edit Barang";
+    submitEl.textContent = "Simpan Perubahan";
+    document.title = "Edit Barang - Admin Sumber Lancar";
+    if (modal) modal.hidden = false;
+    setModeEdit();
+  }
+
   function closeModal() {
+    id = null;
     closeCropEditor(true);
     if (modal) modal.hidden = true;
     if (window.location.search) {
@@ -327,6 +331,15 @@
   }
 
   if (addBtn) addBtn.addEventListener("click", openAddModal);
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var link = e.target.closest && e.target.closest('a[href^="stok.html?id="]');
+    if (!link) return;
+    var m = /[?&]id=(\d+)/.exec(link.getAttribute("href"));
+    if (!m) return;
+    e.preventDefault();
+    openEditModal(m[1]);
+  });
   if (closeBtn) closeBtn.addEventListener("click", closeModal);
   if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
   if (modal) {
@@ -338,19 +351,12 @@
     if (e.key === "Escape" && modal && !modal.hidden) closeModal();
   });
 
-  /* ── Validasi ───────────────────────────────────────────────────────────── */
-  function validate(isEdit) {
+  function validate() {
     var ok = true;
 
     function check(name, cond, msg) {
       if (!cond) { setError(name, msg); ok = false; }
       else        { setError(name, ""); }
-    }
-
-    if (!isEdit) {
-      var kode = (form.elements.kode_barang.value || "").trim();
-      check("kode_barang", kode === "" || /^[A-Za-z0-9_-]{2,30}$/.test(kode),
-        "Kode barang harus 2–30 karakter (huruf/angka/-/_), atau kosongkan untuk kode otomatis.");
     }
 
     var nama = (form.elements.nama_barang.value || "").trim();
@@ -379,8 +385,7 @@
     return ok;
   }
 
-  /* ── Clear error on input ──────────────────────────────────────────────── */
-  ["kode_barang", "nama_barang", "harga_jual_default"].forEach(function (name) {
+  ["nama_barang", "harga_jual_default"].forEach(function (name) {
     var el = form.elements[name];
     if (el) el.addEventListener("input", function () { setError(name, ""); });
   });
@@ -458,7 +463,6 @@
     });
   }
 
-  /* ── Mode Edit ─────────────────────────────────────────────────────────── */
   function setModeEdit() {
     if (!id) return;
 
@@ -473,10 +477,6 @@
         submitEl.textContent = "Simpan Perubahan";
         document.title       = "Edit Barang - Admin Sumber Lancar";
 
-        // Sembunyikan field kode & stok awal di mode edit
-        if (kodeWrap) kodeWrap.hidden = true;
-
-        // Tampilkan stok saat ini sebagai info (readonly)
         var stokInfo = document.getElementById("stok-info");
         if (stokInfo) {
           stokInfo.textContent = "Stok tersedia: " + (p.tersedia !== undefined ? p.tersedia : p.stok) +
@@ -501,7 +501,6 @@
       });
   }
 
-  /* ── Submit ─────────────────────────────────────────────────────────────── */
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (cropper && !cropper.hidden) {
@@ -509,7 +508,7 @@
       return;
     }
     clearErrors();
-    if (!validate(!!id)) return;
+    if (!validate()) return;
 
     submitEl.disabled = true;
     showStatus("ok", "Menyimpan...");
@@ -519,7 +518,8 @@
       jenis_barang:       katSelect ? katSelect.value : "",
       harga_jual_default: parseInt(form.elements.harga_jual_default.value, 10),
       stok_minimal:       parseInt(form.elements.stok_minimal.value       || "0", 10),
-      merk:               (form.elements.merk.value || "").trim() || undefined
+      merk:               id ? (form.elements.merk.value || "").trim()
+                             : ((form.elements.merk.value || "").trim() || undefined)
     };
 
     var isNew = !id;
@@ -530,8 +530,6 @@
     if (id) {
       req = SLApi.put("/api/admin/products/" + id, payload);
     } else {
-      var kodeBarang = (form.elements.kode_barang.value || "").trim();
-      if (kodeBarang) payload.kode_barang = kodeBarang.toUpperCase();
       req = SLApi.post("/api/admin/products", payload);
     }
 
@@ -548,7 +546,6 @@
           titleEl.textContent = "Edit Barang";
           submitEl.textContent = "Simpan Perubahan";
           document.title = "Edit Barang - Admin Sumber Lancar";
-          if (kodeWrap) kodeWrap.hidden = true;
         }
 
         if (imageFileToUpload) {
@@ -573,19 +570,15 @@
         showStatus("ok", "Data barang tersimpan" + imageStatus + "." +
           " Catat stok dan harga beli aktual melalui Transaksi > Barang Masuk.");
         setTimeout(function () {
-          window.location.href = LIST_PAGE;
-        }, 1200);
+          closeModal();
+          window.dispatchEvent(new CustomEvent("stok:changed"));
+        }, 700);
       })
       .catch(function (err) {
         submitEl.disabled = false;
         var msg = err && err.status === 422 && err.details
           ? Object.values(err.details).join(" ")
           : (err && err.message ? err.message : "Gagal menyimpan.");
-        if (err && err.status === 409) {
-          msg = /kode barang sudah dipakai/i.test(msg)
-            ? "Kode barang sudah digunakan. Pilih kode lain atau kosongkan untuk membuat kode otomatis."
-            : msg;
-        }
         if (productSaved && imageChanged) {
           submitEl.textContent = "Coba Lagi";
           msg = "Data barang sudah tersimpan, tetapi " +

@@ -1,22 +1,3 @@
-/* ==========================================================================
-   include.js - dipakai halaman client DAN admin (muat setelah js/auth.js)
-   - Memuat partials/header.html dan partials/footer.html
-   - Menandai menu aktif berdasarkan <body data-page="...">
-   - Kontrol akses halaman lewat <body data-auth="admin|client">
-     (logika ada di js/auth.js; ini simulasi frontend, bukan keamanan server)
-   - Link [data-requires-login] (fitur client): belum login -> login.html,
-     admin -> pemberitahuan
-   - Tombol [data-logout] menghapus sesi bersama
-   - Header: ikon keranjang + badge jumlah ([data-cart-count]) dan panel profil
-     ([data-profile]) berisi info akun, Pengaturan Akun / Beralih Dashboard, Log Out
-   - Status akun di header client ([data-auth-login], [data-profile]) dan [data-client-only]
-   - Menu hamburger admin (.nav-toggle + #site-nav)
-
-   CATATAN: fetch() tidak jalan bila halaman dibuka lewat file://
-   Jalankan lewat server lokal, misalnya "Live Server" atau:
-   python -m http.server
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -27,7 +8,6 @@
     footer: "partials/footer.html"
   };
 
-  /* ---------- Akses halaman ---------- */
   function checkAccess() {
     var required = document.body.getAttribute("data-auth");
     if (!required) return true;
@@ -39,7 +19,6 @@
     return false;
   }
 
-  /* ---------- Header ---------- */
   function markActiveNav() {
     var page = document.body.getAttribute("data-page");
     if (!page) return;
@@ -54,32 +33,33 @@
     document.querySelectorAll(selector).forEach(function (el) { el.hidden = hidden; });
   }
 
-  // Header: tombol Login (belum login) atau ikon profil (sudah login)
   function applyAuthState() {
     var user = Auth.getCurrentUser();
     setHidden("[data-auth-login]", !!user);
     setHidden("[data-profile]", !user);
-    setHidden("[data-client-only]", !!user && user.role === "admin");
+    setHidden("[data-shopper-only]", !!user && !Auth.canShop(user));
+    setHidden("[data-mechanic-only]", !user || user.role !== "mechanic");
 
-    // Admin: tidak ada Pengaturan Akun, diganti Beralih Dashboard. Client: sebaliknya.
     var isAdmin = !!user && user.role === "admin";
-    setHidden("[data-profile-config]", isAdmin);
+    setHidden("[data-profile-config]", !user || user.role !== "client");
     setHidden("[data-profile-switch]", !isAdmin);
 
-    // Lencana ADMIN di ikon profil: hanya tampil pada sesi akun admin
     setHidden("[data-admin-tag]", !isAdmin);
     document.querySelectorAll("[data-profile-toggle]").forEach(function (btn) {
       btn.setAttribute("aria-label", isAdmin ? "Profil akun (admin)" : "Profil akun");
     });
 
     var roleEl = document.querySelector("[data-profile-role]");
-    if (roleEl && user) roleEl.textContent = isAdmin ? "Akun Admin" : "Akun User";
+    if (roleEl && user) {
+      roleEl.textContent = isAdmin ? "Akun Admin" : (user.role === "mechanic" ? "Akun Montir" : "Akun User");
+    }
+    var greeting = document.querySelector(".hero__greeting");
+    if (greeting && user && user.role === "mechanic") greeting.textContent = "Selamat Datang, Montir";
 
     if (user) fillProfile(user);
     updateCartBadge();
   }
 
-  /* ---------- Panel profil ---------- */
   var profileCache = null;
 
   function setText(selector, value) {
@@ -92,7 +72,6 @@
     setText("[data-profile-phone]", data.no_telepon);
   }
 
-  // Isi cepat dari sesi, lalu lengkapi (nama lengkap & no. HP) dari backend /api/auth/me
   function fillProfile(user) {
     var local = Auth.getProfile && Auth.getProfile();
     showProfile(profileCache || local || { nama_lengkap: user.name, username: user.username, no_telepon: "" });
@@ -103,7 +82,7 @@
       if (!data || !data.username) return;
       profileCache = { nama_lengkap: data.nama_lengkap, username: data.username, no_telepon: data.no_telepon };
       showProfile(profileCache);
-    }).catch(function () { /* tetap pakai data lokal */ });
+    }).catch(function () { });
   }
 
   function bindProfilePanel() {
@@ -130,7 +109,6 @@
     });
   }
 
-  /* ---------- Badge keranjang (jumlah seluruh unit barang) ---------- */
   function cartCount() {
     return window.SLCart ? SLCart.count() : 0;
   }
@@ -152,25 +130,22 @@
         event.preventDefault();
         var user = Auth.getCurrentUser();
         Auth.logout();
-        // Admin kembali ke login, client kembali ke beranda
         window.location.replace(Auth.rootUrl(user && user.role === "admin" ? "login.html" : "index.html"));
       });
     });
   }
 
-  // Fitur khusus client (keranjang, beli via WA)
   function guardLoginLinks() {
     document.querySelectorAll("[data-requires-login]").forEach(function (link) {
       link.addEventListener("click", function (event) {
         var user = Auth.getCurrentUser();
-        if (user && user.role === "client") return;
+        if (Auth.canShop(user)) return;
         event.preventDefault();
 
         if (user) {
           Auth.showNotice("Akun admin tidak dapat memakai fitur belanja. Masuk dengan akun client.");
           return;
         }
-        // Tujuan login hanya halaman internal; link luar (mis. WhatsApp) kembali ke halaman ini
         var href = link.getAttribute("href") || "";
         var target = /^[a-z0-9_-]+\.html(\?[a-z0-9_=&.%-]*)?$/i.test(href) ? href : Auth.currentPath();
         window.location.href = Auth.loginUrl(target);
@@ -178,7 +153,6 @@
     });
   }
 
-  // Menu hamburger (layar <= 1024px): buka/tutup panel navigasi
   function bindNavToggle() {
     var toggle = document.querySelector(".nav-toggle");
     var nav = document.getElementById("site-nav");
@@ -227,7 +201,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    // Pemeriksaan dilakukan setiap halaman dibuka (bukan hanya saat menu diklik)
     if (!checkAccess()) return;
 
     var slots = document.querySelectorAll("[data-include]");
@@ -243,18 +216,15 @@
     });
   });
 
-  // Badge keranjang ikut berubah (tab yang sama maupun tab lain)
   document.addEventListener("slCartChanged", updateCartBadge);
   window.addEventListener("storage", function (event) {
     if (event.key === "sl_cart_changed") updateCartBadge();
   });
 
-  // Tombol Back setelah logout: halaman dari cache back/forward diperiksa ulang
   window.addEventListener("pageshow", function (event) {
     if (event.persisted) checkAccess();
   });
 
-  // Logout/login di tab lain: halaman terlindungi ikut diperiksa ulang
   window.addEventListener("storage", function (event) {
     if (event.key === Auth.SESSION_KEY || event.key === null) {
       if (checkAccess()) applyAuthState();

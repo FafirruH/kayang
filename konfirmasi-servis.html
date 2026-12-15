@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Konfirmasi Servis - Sumber Lancar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <script src="js/config.js"></script>
+  <script src="js/api.js?v=20261117"></script>
+  <script src="js/validation.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/include.js" defer></script>
+  <script src="js/konfirmasi-servis.js" defer></script>
+</head>
+<body data-auth="mechanic" data-page="konfirmasi-servis" class="page-dark">
+
+  <div data-include="header"></div>
+
+  <main>
+    <section class="call">
+      <div class="call__wrench" aria-hidden="true">
+        <div class="call__wrench-tilt">
+          <img
+            src="assets/images/wrench.png"
+            alt=""
+            class="call__wrench-img"
+            width="520"
+            height="520"
+          />
+        </div>
+      </div>
+
+      <form class="call-form service-form" id="service-form" novalidate aria-labelledby="service-title">
+        <h1 class="call-form__title service-form__title" id="service-title">
+          Konfirmasi <span class="text-primary">Servis</span>
+        </h1>
+        <p class="service-form__intro">Kirim status pekerjaan kepada Admin melalui WhatsApp. Data ini tidak disimpan di aplikasi.</p>
+        <p class="service-form__status" id="service-config-status" role="status" aria-live="polite">
+          Memuat nomor WhatsApp Admin...
+        </p>
+
+        <div class="field">
+          <label class="field__label" for="pelanggan">Nama Pelanggan</label>
+          <input class="field__control" id="pelanggan" name="pelanggan" type="text"
+                 autocomplete="name" maxlength="100" required />
+          <p class="field__error" id="pelanggan-error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="kendaraan">Kendaraan</label>
+          <input class="field__control" id="kendaraan" name="kendaraan" type="text" maxlength="100" required />
+          <p class="field__error" id="kendaraan-error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="status-servis">Status Servis</label>
+          <select class="field__control" id="status-servis" name="status" required>
+            <option value="Selesai">Selesai</option>
+            <option value="Belum selesai">Belum selesai</option>
+          </select>
+        </div>
+
+        <div class="field field--area">
+          <label class="field__label" for="catatan" id="catatan-label">Catatan (opsional)</label>
+          <textarea class="field__control field__control--area" id="catatan" name="catatan" maxlength="1000"
+                    aria-describedby="catatan-hint"></textarea>
+          <p class="field__hint" id="catatan-hint">Jika servis belum selesai, tuliskan alasan atau pekerjaan yang masih perlu dilakukan.</p>
+          <p class="field__error" id="catatan-error" hidden></p>
+        </div>
+
+        <button class="btn-send" id="service-submit" type="submit" disabled>
+          <img src="assets/icons/send.svg" alt="" width="16" height="16" />
+          <span>Memuat WhatsApp Admin...</span>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <div data-include="footer"></div>
+
+</body>
+</html>

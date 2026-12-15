@@ -33,7 +33,7 @@
           <div class="form-field form-field--first">
             <label class="form-field__label" for="wa-nomor">Nomor WhatsApp Admin</label>
             <input class="form-input" id="wa-nomor" name="nomor" type="tel" inputmode="tel"
-                   placeholder="Contoh: 6289532620002" autocomplete="off" required />
+                   placeholder="Contoh: 6285804600649" autocomplete="off" required />
             <p class="form-field__hint" id="wa-nomor-permission" hidden>Hanya Admin Utama yang dapat mengubah nomor WhatsApp.</p>
             <p class="form-field__error" id="wa-nomor-error" hidden></p>
           </div>
@@ -67,14 +67,24 @@ No. Invoice: {invoice}</textarea>
 
 Nama: {nama}
 Lokasi: {alamat}
-Jenis Motor: {motor}
+Kendaraan: {kendaraan}
 Keluhan: {keluhan}
 
 Mohon segera dibantu. Terima kasih.</textarea>
             <p class="form-field__hint" id="wa-format-panggilan-hint">
-              Placeholder: <code>{nama}</code> <code>{alamat}</code> <code>{motor}</code> <code>{keluhan}</code>
+              Placeholder: <code>{nama}</code> <code>{alamat}</code> <code>{kendaraan}</code> <code>{keluhan}</code>
             </p>
             <p class="form-field__error" id="wa-format_panggilan-error" hidden></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-field__label" for="wa-format-lupa">Format Pesan Lupa Password</label>
+            <textarea class="form-input form-input--textarea" id="wa-format-lupa"
+                      name="format_lupa_password" rows="6"
+                      aria-describedby="wa-format-lupa-hint"></textarea>
+            <p class="form-field__hint" id="wa-format-lupa-hint">
+              Placeholder: <code>{username}</code> <code>{nama}</code>
+            </p>
           </div>
 
           <div class="form-actions">

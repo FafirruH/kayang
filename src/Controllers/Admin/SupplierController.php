@@ -12,8 +12,7 @@ final class SupplierController
 {
     private const COLS = 'id, nama_supplier, no_telepon, alamat, aktif, dibuat_pada AS created_at';
 
-    /** GET /api/admin/suppliers?q=&aktif=true|false|all */
-    public static function index(array $params, ?array $user): void
+    public static function index(): void
     {
         [$page, $per, $off] = Http::paging();
         $where = [];
@@ -40,8 +39,7 @@ final class SupplierController
         Http::ok($rows, Http::meta($page, $per, $total));
     }
 
-    /** POST /api/admin/suppliers */
-    public static function create(array $params, ?array $user): void
+    public static function create(): void
     {
         $in     = new Input(Http::body());
         $nama   = $in->str('nama_supplier', 2, 100);
@@ -56,8 +54,7 @@ final class SupplierController
         Http::ok($row, null, 201);
     }
 
-    /** PUT /api/admin/suppliers/{id} (sebagian field boleh) */
-    public static function update(array $params, ?array $user): void
+    public static function update(array $params): void
     {
         $in = new Input(Http::body());
         $f  = [];
@@ -86,8 +83,7 @@ final class SupplierController
         Http::ok($row);
     }
 
-    /** DELETE /api/admin/suppliers/{id} - hapus lunak. */
-    public static function destroy(array $params, ?array $user): void
+    public static function destroy(array $params): void
     {
         $n = Db::exec('UPDATE suppliers SET aktif = false WHERE id = :id', ['id' => $params['id']]);
         if ($n === 0) {

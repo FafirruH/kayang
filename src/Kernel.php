@@ -17,9 +17,13 @@ final class Kernel
                 exit;
             }
 
-            // JSON requests and the custom header on image uploads prevent simple cross-site form posts.
+            if (($method === 'GET' || $method === 'HEAD')
+                && preg_match('#^/uploads/products/([a-f0-9]{32}\.(?:jpg|png|webp))$#D', $path, $m) === 1) {
+                Controllers\ImageController::show($m[1]);
+            }
+
             if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
-                $ct = strtolower($_SERVER['CONTENT_TYPE'] ?? '');
+                $ct = strtolower($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '');
                 $imageUpload = $method === 'POST'
                     && preg_match('#^/api/admin/products/[0-9]+/image$#D', $path) === 1;
                 if ($imageUpload) {
@@ -52,14 +56,19 @@ final class Kernel
 
     private static function path(): string
     {
-        $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-        // Server bawaan PHP selalu melayani dari akar; Apache bisa berada di subfolder.
-        $base = PHP_SAPI === 'cli-server'
-            ? ''
-            : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
-        if ($base !== '' && str_starts_with($path, $base)) {
-            $path = substr($path, strlen($base));
+        $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        $uri = rawurldecode($uri);
+        $rewritten = preg_match('#/api/index\.php$#', $uri) === 1;
+
+        if (!$rewritten && preg_match('#(/(?:api|uploads/products)(?:/.*)?)$#', $uri, $m) === 1) {
+            return '/' . trim($m[1], '/');
         }
-        return '/' . trim(rawurldecode($path), '/');
+
+        $forced = $_GET['__p'] ?? null;
+        if ($rewritten && is_string($forced) && preg_match('#^/(?:api|uploads/products)(?:/|$)#', $forced) === 1) {
+            return '/' . trim(rawurldecode($forced), '/');
+        }
+
+        return '/' . trim($uri, '/');
     }
 }

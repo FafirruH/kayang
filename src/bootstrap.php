@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+header_remove('X-Powered-By');
+
 spl_autoload_register(static function (string $class): void {
     $prefix = 'App\\';
     if (strncmp($class, $prefix, strlen($prefix)) !== 0) {

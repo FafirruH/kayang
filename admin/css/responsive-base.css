@@ -1,0 +1,84 @@
+html {
+  overflow-x: clip;
+  scrollbar-gutter: stable;
+}
+
+body {
+  overflow-x: clip;
+}
+
+main,
+.container,
+.page-head > *,
+.dashboard__cols > * {
+  min-width: 0;
+}
+
+.table-card {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table td.data-table__actions,
+.data-table th.data-table__actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.data-table td.data-table__actions .btn,
+.row-actions .btn {
+  box-sizing: border-box;
+  width: 96px;
+  min-width: 96px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.data-table td.data-table__actions > .btn + .btn {
+  margin-left: 4px;
+}
+
+.row-actions {
+  flex-wrap: nowrap;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.filter-bar > * {
+  min-width: 0;
+}
+
+.segmented {
+  max-width: 100%;
+}
+
+.page-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pagination {
+  justify-content: center;
+}
+
+.page-btn {
+  min-width: 36px;
+  min-height: 36px;
+}
+

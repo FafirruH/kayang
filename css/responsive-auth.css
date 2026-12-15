@@ -1,0 +1,166 @@
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 100svh;
+}
+
+.auth__brand {
+  --auth-pad-x: clamp(24px, 4.5vw, 64px);
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  height: max(100svh, 560px);
+  min-height: 0;
+  padding: 32px var(--auth-pad-x) 72px;
+  overflow: hidden;
+}
+.auth-brand {
+
+  margin-top: -18px;
+  margin-left: calc(16px - var(--auth-pad-x));
+  position: static;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+.auth-brand span {
+  font-size: clamp(24px, 2.6vw, 36px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.auth-headline {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  margin: clamp(40px, 16vh, 150px) 0 auto;
+  font-size: clamp(40px, 5.2vw, 84px);
+  line-height: .98;
+  overflow-wrap: break-word;
+}
+.auth-stripe {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 24px;
+  background-size: auto 100%;
+  background-position: 0 0;
+}
+
+.auth__panel {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 100svh;
+  padding: clamp(32px, 13vh, 120px) clamp(20px, 4vw, 56px) 48px;
+}
+.auth-form,
+.auth-form--sm {
+  width: min(100%, 440px);
+  margin-inline: auto;
+  --tabs-pad: 6px;
+  --tabs-radius: 8px;
+  --tab-h: 48px;
+  --tab-fs: 16px;
+  --tab-radius: 6px;
+  --title-gap: 24px;
+  --title-to-form: 28px;
+  --label-fs: 15px;
+  --label-lh: 22px;
+  --input-h: 54px;
+  --input-radius: 8px;
+  --icon: 20px;
+  --icon-left: 14px;
+  --field-gap: 18px;
+  --btn-h: 52px;
+  --btn-fs: 17px;
+  --btn-lh: 24px;
+  --btn-radius: 8px;
+  --btn-gap: 22px;
+  --link-fs: 15px;
+  --link-lh: 22px;
+}
+.auth-title { height: auto; min-height: 40px; font-size: clamp(26px, 2.4vw, 32px); line-height: 1.15; }
+.auth-input, .auth-input input { min-width: 0; max-width: 100%; }
+.auth-input input { box-sizing: border-box; }
+.auth-submit { cursor: pointer; }
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  .auth { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+}
+
+@media (max-width: 900px) {
+  .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth__brand {
+    position: relative;
+    --auth-pad-x: 20px;
+    height: 208px;
+    padding: 20px 20px 40px;
+  }
+  .auth-brand { margin-top: -8px; }
+  .auth-brand span { font-size: clamp(22px, 5.4vw, 28px); }
+  .auth-headline { margin: auto 0 0; font-size: clamp(30px, 8.4vw, 48px); }
+  .auth-stripe { height: 14px; }
+  .auth__panel { min-height: 0; padding: 28px var(--client-gutter) 44px; }
+}
+
+@media (max-width: 520px) {
+  .auth__brand { --auth-pad-x: 18px; height: 188px; padding: 16px 18px 36px; }
+  .auth-brand { margin-top: -4px; }
+  .auth-headline { font-size: clamp(28px, 8.2vw, 40px); }
+  .auth__panel { padding-top: 24px; }
+  .auth-form,
+  .auth-form--sm {
+    --tab-h: 44px;
+    --tab-fs: 15px;
+    --title-gap: 20px;
+    --title-to-form: 22px;
+    --label-fs: 14px;
+    --label-lh: 20px;
+    --input-h: 50px;
+    --field-gap: 16px;
+    --btn-h: 50px;
+    --btn-fs: 16px;
+    --btn-gap: 20px;
+  }
+}
+
+.auth__brand      { view-transition-name: auth-brand; }
+.auth-tabs        { view-transition-name: auth-tabs; }
+.auth-title       { view-transition-name: auth-title; }
+.auth-form > form { view-transition-name: auth-fields; }
+.auth-back        { view-transition-name: auth-back; }
+
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .28s; }
+::view-transition-group(auth-title),
+::view-transition-group(auth-fields),
+::view-transition-group(auth-back) {
+  animation-duration: .4s;
+  animation-timing-function: cubic-bezier(.2, .7, .2, 1);
+}
+
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+@supports not (view-transition-class: auth) {
+  .auth-form { animation: auth-rise .35s ease-out both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+  .auth-form { animation: none; }
+  .product-card__actions .btn-cart { transition: none; }
+}

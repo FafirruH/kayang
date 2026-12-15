@@ -1,14 +1,15 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Panggil Montir - Sumber Lancar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/responsive.css" />
   <script src="js/config.js"></script>
   <script src="js/api.js?v=20261117"></script>
+  <script src="js/validation.js" defer></script>
   <script src="js/cart.js"></script>
   <script src="js/auth.js" defer></script>
   <script src="js/include.js" defer></script>
@@ -45,14 +46,18 @@
 
         <div class="field">
           <label class="field__label" for="alamat">Alamat / Lokasi Lengkap</label>
-          <input class="field__control" id="alamat" name="alamat" type="text" autocomplete="street-address" required />
+          <input class="field__control" id="alamat" name="alamat" type="text" autocomplete="street-address"
+                 aria-describedby="alamat-hint" required />
+          <p class="field__hint field__hint--important" id="alamat-hint">
+            <strong>Penting:</strong> Setelah mengirim pesan pemanggilan di WhatsApp, bagikan juga lokasi Anda lewat Share location atau Live location.
+          </p>
           <p class="field__error" id="alamat-error" hidden></p>
         </div>
 
         <div class="field">
-          <label class="field__label" for="motor">Jenis Motor</label>
-          <input class="field__control" id="motor" name="motor" type="text" required />
-          <p class="field__error" id="motor-error" hidden></p>
+          <label class="field__label" for="kendaraan">Kendaraan</label>
+          <input class="field__control" id="kendaraan" name="kendaraan" type="text" required />
+          <p class="field__error" id="kendaraan-error" hidden></p>
         </div>
 
         <div class="field field--area">

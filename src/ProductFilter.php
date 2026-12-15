@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 namespace App;
 
-/** Penyusun WHERE untuk daftar barang (publik dan admin) dari v_stok_barang. */
 final class ProductFilter
 {
-    /** @return array{0:string,1:array<string,mixed>} [klausa WHERE, parameter] */
+
     public static function build(bool $admin): array
     {
         $where = [];
@@ -17,7 +16,7 @@ final class ProductFilter
             $where[] = 'aktif';
         } elseif ($aktif === 'false') {
             $where[] = 'NOT aktif';
-        } // 'all' = tanpa filter
+        }
 
         $q = Http::query('q');
         if ($q !== '') {

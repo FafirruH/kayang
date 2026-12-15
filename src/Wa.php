@@ -3,9 +3,10 @@ declare(strict_types=1);
 
 namespace App;
 
-/** Pembuat teks dan tautan WhatsApp (wa.me). */
 final class Wa
 {
+    public const PHONE_PATTERN = '/^(08|62)\d{8,13}$/';
+
     public static function orderText(array $t): string
     {
         $lines = ['Halo, berikut pesanan Anda di Sumber Lancar:'];

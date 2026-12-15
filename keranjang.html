@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Keranjang - Sumber Lancar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/responsive.css" />
   <script src="js/config.js"></script>
@@ -13,7 +14,7 @@
   <script src="js/include.js" defer></script>
   <script src="js/keranjang.js" defer></script>
 </head>
-<body data-page="keranjang" data-auth="client">
+<body data-page="keranjang" data-auth="shopper">
 
   <div data-include="header"></div>
 
@@ -24,18 +25,16 @@
       <p class="cart2__count" id="cart-count-label">0 barang</p>
     </header>
 
-    <!-- Tampil saat keranjang kosong -->
     <section class="cart2__empty" id="cart-empty" hidden>
       <img src="assets/icons/package-gray.svg" alt="" width="64" height="64" />
       <p>Keranjang Anda masih kosong.</p>
       <a href="katalog.html" class="btn btn--primary">Lihat Katalog</a>
     </section>
 
-    <!-- Tampil saat ada isi keranjang -->
     <section class="cart2__content" id="cart-wrap" hidden>
 
       <div class="cart2__items" id="cart-items">
-        <!-- Diisi oleh keranjang.js -->
+
       </div>
 
       <aside class="cart2__side" aria-label="Ringkasan">

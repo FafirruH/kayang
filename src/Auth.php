@@ -3,10 +3,6 @@ declare(strict_types=1);
 
 namespace App;
 
-/**
- * Sesi PHP native (cookie HttpOnly + SameSite=Lax). Peran dibaca ulang dari database
- * pada setiap permintaan, jadi perubahan role / penonaktifan akun langsung berlaku.
- */
 final class Auth
 {
     private const COOKIE = 'sl_sid';
@@ -20,7 +16,8 @@ final class Auth
             return;
         }
         $ttl    = (int) Config::get('app.session_hours', 8) * 3600;
-        $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $secure = Http::isHttps();
+        session_set_save_handler(new DbSessionHandler($ttl), true);
         session_name(self::COOKIE);
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
@@ -30,7 +27,7 @@ final class Auth
             'path'     => '/',
             'secure'   => $secure,
             'httponly' => true,
-            'samesite' => 'Lax',
+            'samesite' => 'Strict',
         ]);
     }
 
@@ -46,7 +43,7 @@ final class Auth
         }
         self::configure();
         if (session_status() === PHP_SESSION_NONE) {
-            session_start(['read_and_close' => true]); // tidak mengunci file sesi
+            session_start(['read_and_close' => true]);
         }
         $uid = $_SESSION['uid'] ?? null;
         if (!is_int($uid)) {
@@ -69,7 +66,7 @@ final class Auth
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        session_regenerate_id(true);   // cegah session fixation
+        session_regenerate_id(true);
         $_SESSION['uid'] = $uid;
         session_write_close();
         self::$loaded = false;
@@ -89,17 +86,13 @@ final class Auth
                 'expires'  => time() - 3600,
                 'path'     => '/',
                 'httponly' => true,
-                'samesite' => 'Lax',
+                'samesite' => 'Strict',
             ]);
         }
         self::$loaded = false;
         self::$user = null;
     }
 
-    /**
-     * @param list<string> $roles kosong = cukup sudah login
-     * @return array<string,mixed> pengguna saat ini
-     */
     public static function guard(array $roles): array
     {
         $u = self::user();

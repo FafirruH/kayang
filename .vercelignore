@@ -1,0 +1,15 @@
+.git
+.venv
+.claude
+.vscode
+~
+tests
+sql
+public
+node_modules
+*.log
+*.bak
+config.local.php
+api/config.json
+.env
+.env.*

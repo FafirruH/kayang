@@ -1,0 +1,66 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": ".",
+  "functions": {
+    "api/*.php": {
+      "runtime": "vercel-php@0.7.3",
+      "maxDuration": 30
+    }
+  },
+  "routes": [
+    {
+      "src": "/(?:src|sql|tests|vendor|node_modules|\\.git|\\.claude|\\.venv|\\.vscode|~)(?:/.*)?",
+      "status": 404
+    },
+    {
+      "src": "/(?:config\\.php|config\\.local\\.php|config\\.local\\.example\\.php|README\\.md|composer\\.json|composer\\.lock|vercel\\.json|\\.vercelignore|\\.gitignore|\\.htaccess|\\.env.*)",
+      "status": 404
+    },
+    {
+      "src": "/api/(?:php\\.ini|config\\.json)",
+      "status": 404
+    },
+    {
+      "src": "/public/(?:.*)",
+      "status": 404
+    },
+    {
+      "src": "/(?:index|config)\\.php",
+      "status": 404
+    },
+    {
+      "src": "/api/config\\.php",
+      "dest": "/api/config.php"
+    },
+    {
+      "src": "/api(?:/(.*))?",
+      "dest": "/api/index.php?__p=/api/$1"
+    },
+    {
+      "src": "/uploads/products/([a-f0-9]{32}\\.(?:jpg|png|webp))",
+      "dest": "/api/index.php?__p=/uploads/products/$1"
+    },
+    {
+      "src": "/(.*)\\.(?:html|js|css)",
+      "headers": {
+        "Cache-Control": "no-cache, must-revalidate"
+      },
+      "continue": true
+    },
+    {
+      "src": "/(.*)",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-src https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+        "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=()",
+        "Cross-Origin-Opener-Policy": "same-origin"
+      },
+      "continue": true
+    }
+  ]
+}

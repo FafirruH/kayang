@@ -11,6 +11,6 @@ return [
     ],
     'app' => [
         'debug' => false,
-        'wa_number' => '62895326202002',
+        'wa_number' => '6285804600649',
     ],
 ];

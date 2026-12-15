@@ -9,19 +9,47 @@ use App\Http;
 use App\HttpException;
 use App\Input;
 use App\RateLimiter;
+use App\Wa;
 
 final class AuthController
 {
-    /** POST /api/auth/register - selalu membuat role CUSTOMER. */
-    public static function register(array $params, ?array $user): void
+
+    public static function usernameAvailability(array $params): void
+    {
+        $username = Http::query('username');
+        if (mb_strlen($username) < 3 || mb_strlen($username) > 50
+            || !preg_match('/^[A-Za-z0-9_.]+$/', $username)) {
+            throw new HttpException('Username tidak valid', 422, [
+                'username' => 'Username hanya boleh 3-50 karakter berupa huruf, angka, titik, atau garis bawah.',
+            ]);
+        }
+
+        $exists = Db::val(
+            'SELECT 1 FROM users WHERE LOWER(nama_pengguna) = :username',
+            ['username' => strtolower($username)]
+        ) !== null;
+        Http::ok(['available' => !$exists]);
+    }
+
+    public static function register(array $params): void
     {
         $in       = new Input(Http::body());
         $username = $in->str('username', 3, 50, true, '/^[A-Za-z0-9_.]+$/');
-        $password = $in->password('password', 6, 72);
+        $password = $in->password('password', 1, 72);
+        $password2 = $in->password('password2', 1, 72);
+        if ($password !== null && mb_strlen($password) < 8) {
+            $in->error('password', 'Password minimal 8 karakter.');
+        }
+        if ($password2 !== null && mb_strlen($password2) < 8) {
+            $in->error('password2', 'Konfirmasi password minimal 8 karakter.');
+        }
         $nama     = $in->str('nama_lengkap', 2, 100);
-        $telp     = $in->str('no_telepon', 8, 20, true, '/^[0-9+\- ]+$/');
+        $telp     = $in->str('no_telepon', 10, 15, true, '/^\d+$/');
+        if ($telp !== null && !preg_match(Wa::PHONE_PATTERN, $telp)) {
+            $in->error('no_telepon', 'Masukkan nomor WhatsApp yang valid, contoh: 081234567890.');
+        }
         $alamat   = $in->str('alamat', 1, 500, false);
-        if ($in->has('password2') && $in->raw('password2') !== $password) {
+        if ($password !== null && $password2 !== null && $password2 !== $password) {
             $in->error('password2', 'Password tidak sama');
         }
         $in->check();
@@ -41,15 +69,14 @@ final class AuthController
         Http::ok($row, null, 201);
     }
 
-    /** POST /api/auth/login */
-    public static function login(array $params, ?array $user): void
+    public static function login(array $params): void
     {
         $in       = new Input(Http::body());
         $username = strtolower((string) $in->str('username', 1, 50));
         $password = (string) $in->password('password', 1, 200);
         $in->check();
 
-        $key = ($_SERVER['REMOTE_ADDR'] ?? '-') . '|' . $username;
+        $key = Http::clientIp() . '|' . $username;
         RateLimiter::assertAllowed($key, 5, 600);
 
         $row = Db::one(
@@ -60,7 +87,7 @@ final class AuthController
         );
 
         if ($row === null) {
-            password_hash($password, PASSWORD_BCRYPT);   // samakan waktu respons (cegah user enumeration)
+            password_verify($password, '$2y$10$IA5bV7GpnzWN1pewDh5hNOx8.osprEB9K0KJg0oK7KnR3yBS2jW/e');
             $ok = false;
         } else {
             $ok = password_verify($password, (string) $row['password_hash']);
@@ -77,18 +104,12 @@ final class AuthController
         Http::ok($row);
     }
 
-    /** POST /api/auth/logout */
-    public static function logout(array $params, ?array $user): void
+    public static function logout(): void
     {
         Auth::logout();
         Http::ok(['logged_out' => true]);
     }
 
-    /**
-     * PATCH /api/auth/me - pelanggan mengubah akunnya sendiri.
-     * {current_password (wajib), username?, nama_lengkap?, no_telepon?, alamat?, password? (password baru)}
-     * Password saat ini selalu diverifikasi ulang sebelum perubahan disimpan.
-     */
     public static function updateMe(array $params, ?array $user): void
     {
         $in      = new Input(Http::body());
@@ -116,7 +137,7 @@ final class AuthController
             throw new HttpException('Tidak ada data yang diubah', 422);
         }
 
-        $key = ($_SERVER['REMOTE_ADDR'] ?? '-') . '|pw|' . $user['id'];
+        $key = Http::clientIp() . '|pw|' . $user['id'];
         RateLimiter::assertAllowed($key, 5, 600);
         $hash = (string) Db::val('SELECT kata_sandi_hash FROM users WHERE id = :id', ['id' => $user['id']]);
         if (!password_verify($current, $hash)) {
@@ -139,7 +160,6 @@ final class AuthController
         Http::ok($row);
     }
 
-    /** GET /api/auth/me */
     public static function me(array $params, ?array $user): void
     {
         Http::ok($user);

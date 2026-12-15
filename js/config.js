@@ -1,16 +1,18 @@
-/* ==========================================================================
-   config.js - pengaturan frontend (dimuat SEBELUM js/api.js)
-   ========================================================================== */
 var configScriptPath = new URL(document.currentScript.src).pathname;
 var projectPath = configScriptPath.replace(/\/js\/config\.js$/, "");
-var apiBase = window.location.protocol + "//" + window.location.hostname + projectPath + "/public";
+var isLocalHost = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+var apiOrigin = isLocalHost && window.location.port === "5500"
+  ? window.location.protocol + "//" + window.location.hostname
+  : window.location.origin;
+var apiBase = (projectPath === "" && !isLocalHost)
+  ? window.location.origin
+  : apiOrigin + projectPath + "/public";
 
 window.SL_CONFIG = {
-  // Ambil folder proyek dari lokasi config.js; API dilayani Apache pada host yang sama.
   API_BASE: apiBase,
 
-  WA_NUMBER: "62895326202002",   // nomor WhatsApp admin (format internasional, tanpa +)
-  CATALOG_PAGE_SIZE: 12,        // jumlah kartu per "Muat lebih banyak" (ringan untuk HP)
-  ADMIN_PAGE_SIZE: 15,          // baris tabel stok per halaman
-  REFRESH_MS: 30000             // segarkan otomatis tiap 30 detik saat tab terlihat
+  WA_NUMBER: "6285804600649",
+  CATALOG_PAGE_SIZE: 12,
+  ADMIN_PAGE_SIZE: 15,
+  REFRESH_MS: 30000
 };

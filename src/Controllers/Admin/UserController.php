@@ -12,8 +12,7 @@ final class UserController
 {
     private const ROLES = ['ADMIN', 'MECHANIC', 'CUSTOMER'];
 
-    /** GET /api/admin/users?role=&q=&aktif= - daftar akun beserta jumlah transaksi. */
-    public static function index(array $params, ?array $user): void
+    public static function index(): void
     {
         [$page, $per, $off] = Http::paging();
         $where = [];
@@ -58,7 +57,6 @@ final class UserController
         Http::ok($rows, Http::meta($page, $per, $total));
     }
 
-    /** POST /api/admin/users - buat akun (mis. montir atau admin baru). */
     public static function create(array $params, ?array $user): void
     {
         $in       = new Input(Http::body());
@@ -87,7 +85,6 @@ final class UserController
         Http::ok($row, null, 201);
     }
 
-    /** PATCH /api/admin/users/{id}  {role?, aktif?, nama_lengkap?, no_telepon?, alamat?, password?} */
     public static function update(array $params, ?array $user): void
     {
         $target = Db::one('SELECT nama_pengguna AS username FROM users WHERE id = :id', ['id' => $params['id']]);
@@ -127,7 +124,6 @@ final class UserController
             throw new HttpException('Tidak ada data yang diubah', 422);
         }
 
-        // Admin tidak boleh mengunci dirinya sendiri.
         if ($params['id'] === $user['id']
             && (isset($f['aktif']) && $f['aktif'] === 'false' || isset($f['peran']) && $f['peran'] !== 'ADMIN')) {
             throw new HttpException('Anda tidak bisa menonaktifkan atau menurunkan role akun sendiri', 422);

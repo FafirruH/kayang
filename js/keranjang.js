@@ -1,14 +1,8 @@
-/* ==========================================================================
-   keranjang.js - Halaman keranjang belanja v2 (dinamis dari SLCart)
-   Checkout: POST /api/orders ke backend PHP (butuh login backend), lalu
-   pindah ke pesanan.html (halaman konfirmasi "Pesanan Dibuat!").
-   ========================================================================== */
-
 (function () {
   "use strict";
 
-  var WA_NUMBER = (window.SL_CONFIG && window.SL_CONFIG.WA_NUMBER) || "62895326202002";
-  var ORDER_KEY = "sl_last_order_v1";   // ringkasan pesanan terakhir untuk pesanan.html
+  var WA_NUMBER = (window.SL_CONFIG && window.SL_CONFIG.WA_NUMBER) || "6285804600649";
+  var ORDER_KEY = "sl_last_order_v1";
 
   var itemsContainer = document.getElementById("cart-items");
   var subtotalEl     = document.getElementById("cart-subtotal");
@@ -21,33 +15,20 @@
   if (!itemsContainer) return;
   if (!window.SLCart) { console.error("[keranjang.js] cart.js belum dimuat"); return; }
 
-  var stockInfo = {};   // product_id -> { status, tersedia } (dari /api/products)
+  var stockInfo = {};
 
-  /* ---------- Format ---------- */
-  function money(n) {
-    return "Rp " + Math.round(n).toLocaleString("id-ID");
-  }
+  var money = SLApi.money;
+  var escHtml = SLApi.escHtml;
 
-  function escHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
-
-  var STOCK_LABEL = {
-    "Tersedia": ["stock--ready", "Stok Tersedia"],
-    "Menipis":  ["stock--low",   "Stok Menipis"],
-    "Habis":    ["stock--empty", "Stok Habis"]
-  };
+  var STOCK_LABEL = SLApi.stockBadge;
 
   function stockBadge(id) {
     var info = stockInfo[id];
     if (!info) return "";
-    var pair = STOCK_LABEL[info.status] || STOCK_LABEL.Tersedia;
-    return '<span class="stock ' + pair[0] + ' cart2-item__stock">' + pair[1] + "</span>";
+    var pair = STOCK_LABEL(info.status);
+    return '<span class="stock ' + pair.cls + ' cart2-item__stock">' + pair.text + "</span>";
   }
 
-  /* ---------- Render keranjang ---------- */
   function render() {
     var items = SLCart.getItems();
     var sub   = SLCart.total();
@@ -94,19 +75,25 @@
     if (totalEl)    totalEl.textContent    = money(tot);
   }
 
-  // Stok terkini dari katalog: menampilkan label stok dan membatasi tombol "+"
   function loadStock() {
     if (!window.SLApi) return;
-    SLApi.get("/api/products", { per_page: 100 }).then(function (json) {
-      var rows = Array.isArray(json.data) ? json.data : [];
-      rows.forEach(function (p) {
-        stockInfo[p.product_id] = { status: p.status_stok, tersedia: Number(p.tersedia) || 0 };
+    var PER_PAGE = 50;
+    function fetchPage(page) {
+      return SLApi.get("/api/products", { per_page: PER_PAGE, page: page }).then(function (json) {
+        var rows = Array.isArray(json.data) ? json.data : [];
+        rows.forEach(function (p) {
+          stockInfo[p.product_id] = { status: p.status_stok, tersedia: Number(p.tersedia) || 0 };
+        });
+        var meta = json.meta || {};
+        var total = Number(meta.total) || 0;
+        if (rows.length === PER_PAGE && page * PER_PAGE < total && page < 40) {
+          return fetchPage(page + 1);
+        }
       });
-      render();
-    }).catch(function () { /* label stok tidak tampil, keranjang tetap berfungsi */ });
+    }
+    fetchPage(1).then(render).catch(function () { });
   }
 
-  /* ---------- Kontrol qty ---------- */
   itemsContainer.addEventListener("click", function (e) {
     var btn  = e.target.closest("[data-action]");
     if (!btn || btn.disabled) return;
@@ -123,7 +110,6 @@
     }
   });
 
-  /* ---------- Checkout: simpan ke backend, lalu buka halaman konfirmasi ---------- */
   function showCheckoutError(text) {
     if (!checkoutError) return;
     checkoutError.textContent = text;
@@ -147,10 +133,20 @@
       if (btnSpan) btnSpan.textContent = "Checkout";
     }
 
-    // Susun pesan WhatsApp, simpan ringkasan pesanan, lalu pindah ke pesanan.html
-    function selesai(waNum, format, invoice) {
-      var itemLines = items.map(function (i) {
-        return "- " + i.nama_barang + " x" + i.qty + " = " + money(i.qty * i.harga_jual);
+    function selesai(waNum, format, invoice, order) {
+      var lines = Array.isArray(order && order.items) && order.items.length
+        ? order.items.map(function (i) {
+            return { nama: i.nama_barang, qty: Number(i.jumlah), harga: Number(i.harga_satuan_real), subtotal: Number(i.subtotal) };
+          })
+        : items.map(function (i) {
+            return { nama: i.nama_barang, qty: i.qty, harga: i.harga_jual, subtotal: i.qty * i.harga_jual };
+          });
+      if (order && order.total_bayar != null) {
+        tot = Number(order.total_bayar);
+        sub = Number(order.subtotal != null ? order.subtotal : order.total_bayar);
+      }
+      var itemLines = lines.map(function (l) {
+        return "- " + l.nama + " x" + l.qty + " = " + money(l.subtotal);
       }).join("\n");
 
       var msg;
@@ -167,12 +163,12 @@
 
       var snapshot = {
         invoice:  invoice,
-        items:    items.map(function (i) { return { nama: i.nama_barang, qty: i.qty, harga: i.harga_jual }; }),
+        items:    lines.map(function (l) { return { nama: l.nama, qty: l.qty, harga: l.harga }; }),
         subtotal: sub,
         total:    tot,
         wa_url:   "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg)
       };
-      try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(snapshot)); } catch (e) { /* abaikan */ }
+      try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(snapshot)); } catch (e) { }
 
       SLCart.clear();
       window.location.href = "pesanan.html";
@@ -189,17 +185,15 @@
         var order   = res.data || res;
         var invoice = order.no_faktur || ("INV-" + Date.now());
 
-        // Nomor WA & format pesan dari pengaturan admin
         SLApi.getAppConfig()
           .then(function (data) {
-            selesai(data.wa_number || WA_NUMBER, data.format_pesanan || null, invoice);
+            selesai(data.wa_number || WA_NUMBER, data.format_pesanan || null, invoice, order);
           })
           .catch(function () {
-            selesai(WA_NUMBER, null, invoice);
+            selesai(WA_NUMBER, null, invoice, order);
           });
       })
       .catch(function (err) {
-        // Jika backend gagal, keranjang tidak dihapus
         resetBtn();
         var msg = err && err.message ? err.message : "Terjadi kesalahan.";
         showCheckoutError("Gagal membuat pesanan: " + msg + " Keranjang tidak dihapus, silakan coba lagi.");
@@ -213,10 +207,8 @@
     });
   }
 
-  /* ---------- Reaktif dari tab lain ---------- */
   SLCart.onChanged(render);
 
-  /* ---------- Inisialisasi ---------- */
   render();
   loadStock();
 })();

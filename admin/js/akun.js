@@ -1,22 +1,11 @@
-/* ==========================================================================
-   admin/js/akun.js — Daftar Akun (SLDataTable)
-   ========================================================================== */
-
 (function () {
   "use strict";
 
   if (!window.SLApi)       { console.error("[akun.js] SLApi belum dimuat"); return; }
   if (!window.SLDataTable) { console.error("[akun.js] datatable.js belum dimuat"); return; }
 
-  function esc(s) {
-    return String(s || "")
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
-  function fmt(ts) {
-    if (!ts) return "-";
-    return new Date(ts).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-  }
+  var esc = SLApi.escHtml;
+  var fmt = SLApi.shortDate;
   function roleLabel(r, mainAdmin) {
     if (mainAdmin) return "Admin Utama";
     return { ADMIN: "Admin", MECHANIC: "Montir", CUSTOMER: "Pelanggan" }[r] || r;
@@ -30,7 +19,6 @@
   function isMainAdmin(u) { return Number(u.admin_utama) === 1; }
   function announce(t) { var e = document.getElementById("akun-live"); if (e) e.textContent = t; }
 
-  /* ── State filter role ─────────────────────────────────────────────────── */
   var filterRole = "";
 
   var dt = new SLDataTable({
@@ -84,7 +72,6 @@
     }
   });
 
-  /* ── Filter role ───────────────────────────────────────────────────────── */
   document.querySelectorAll("[data-filter]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       document.querySelectorAll("[data-filter]").forEach(function (b) {
@@ -97,7 +84,6 @@
     });
   });
 
-  /* ── Table click delegation ────────────────────────────────────────────── */
   var tbody = document.querySelector("#akun-table tbody");
   if (tbody) {
     tbody.addEventListener("click", function (e) {
@@ -129,7 +115,6 @@
     });
   }
 
-  /* ── Modal tambah / edit ───────────────────────────────────────────────── */
   var modal      = document.getElementById("akun-modal");
   var modalTitle = document.getElementById("akun-modal-title");
   var form       = document.getElementById("akun-form");
@@ -142,9 +127,23 @@
   var currentAdmin = window.SLAuth && SLAuth.getCurrentUser();
   var canManageRoles = !!currentAdmin && String(currentAdmin.username).toLowerCase() === "admin";
 
+  var validator = window.SLValidate && form ? SLValidate.attach(form, [
+    { name: "username", errorId: "akun-username-error", required: true,
+      validate: function (v) { return SLValidate.isUsername(v.trim()) ? "" : SLValidate.messages.username; } },
+    { name: "nama_lengkap", errorId: "akun-nama-error", required: true, requiredMessage: "Nama lengkap wajib diisi.",
+      validate: function (v) { return SLValidate.isName(v.trim(), 2, 100) ? "" : "Nama lengkap harus 2-100 karakter."; } },
+    { name: "no_telepon", errorId: "akun-telp-error", required: true, requiredMessage: "Nomor WhatsApp wajib diisi.",
+      validate: function (v) { return SLValidate.isGenericPhone(v.trim()) ? "" : SLValidate.messages.genericPhone; } },
+    { name: "alamat", errorId: "akun-alamat-error",
+      validate: function (v) { return SLValidate.cpLen(v.trim()) > 500 ? SLValidate.messages.alamat : ""; } },
+    { name: "password", errorId: "akun-password-error",
+      validate: function (v) { return v === "" || SLValidate.isPassword(v, 6, 72) ? "" : SLValidate.messages.passwordShort; } }
+  ]) : null;
+
   function openModal(data) {
     if (!modal || !form) return;
     form.reset();
+    if (validator) validator.clear();
     if (formStatus) { formStatus.hidden = true; formStatus.textContent = ""; }
     if (roleSelect) roleSelect.disabled = !canManageRoles;
     if (roleHint) {
@@ -195,6 +194,20 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (formStatus) { formStatus.hidden = true; }
+      if (validator) {
+        if (validator.setError) validator.setError("username", "");
+        if (!validator.validateAll()) return;
+        if (!editingId && form.elements.password.value === "") {
+          validator.setError("password", "Password wajib diisi.");
+          form.elements.password.focus();
+          return;
+        }
+        if (editingId) validator.setError("password", "");
+      } else if (!editingId && form.elements.password.value === "") {
+        if (formStatus) { formStatus.textContent = "Password wajib diisi."; formStatus.hidden = false; }
+        form.elements.password.focus();
+        return;
+      }
       var body = { nama_lengkap: form.elements.nama_lengkap.value.trim(), no_telepon: form.elements.no_telepon.value.trim(), alamat: form.elements.alamat.value.trim() };
       if (canManageRoles) body.role = form.elements.role.value;
       var pw = form.elements.password.value;
@@ -204,7 +217,13 @@
         ? SLApi.patch("/api/admin/users/" + editingId, body)
         : (body.username = form.elements.username.value.trim(), SLApi.post("/api/admin/users", body));
       req
-        .then(function () { closeModal(); announce(editingId ? "Akun diperbarui." : "Akun ditambahkan."); dt.load(); })
+        .then(function () {
+          var wasEdit = !!editingId;
+          if (formSubmit) formSubmit.disabled = false;
+          closeModal();
+          announce(wasEdit ? "Akun diperbarui." : "Akun ditambahkan.");
+          dt.load();
+        })
         .catch(function (err) {
           if (formSubmit) formSubmit.disabled = false;
           var msg = err && err.status === 422 && err.details ? Object.values(err.details).join(" ") : (err && err.message ? err.message : "Terjadi kesalahan.");

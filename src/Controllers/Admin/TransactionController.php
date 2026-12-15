@@ -11,14 +11,12 @@ use App\Input;
 use App\Transactions;
 use App\Wa;
 
-/** Transaksi: daftar, penjualan (menahan stok), barang masuk, dan perubahan status. */
 final class TransactionController
 {
     private const TIPE = ['IN', 'OUT', 'ADJ_IN', 'ADJ_OUT'];
     private const STATUS = ['PENDING', 'COMPLETED', 'CANCELLED', 'EXPIRED'];
 
-    /** GET /api/admin/transactions?tipe=&status=&q=&from=YYYY-MM-DD&to=YYYY-MM-DD */
-    public static function index(array $params, ?array $user): void
+    public static function index(): void
     {
         Transactions::refreshExpired();
         [$page, $per, $off] = Http::paging();
@@ -69,8 +67,7 @@ final class TransactionController
         Http::ok($rows, Http::meta($page, $per, $total));
     }
 
-    /** GET /api/admin/transactions/{id} */
-    public static function show(array $params, ?array $user): void
+    public static function show(array $params): void
     {
         Transactions::refreshExpired();
         $t = Transactions::find($params['id']);
@@ -80,13 +77,7 @@ final class TransactionController
         Http::ok($t);
     }
 
-    /**
-     * POST /api/admin/transactions/sales
-     * {"customer_id":4 | "nama_pelanggan":"Pak Darmo", "items":[{"product_id":1,"jumlah":2,"harga":50000}],
-     *  "jam_tahan":24}
-     * Membuat penjualan PENDING yang menahan stok. "harga" = harga kesepakatan (opsional).
-     */
-    public static function createSale(array $params, ?array $user): void
+    public static function createSale(?array $user): void
     {
         $in   = new Input(Http::body());
         $cust = $in->int('customer_id', 1, 2000000000, false);
@@ -105,30 +96,15 @@ final class TransactionController
             }
         }
 
-        $json = json_encode(array_map(
-            static fn(array $i): array => array_filter(
-                ['id_barang' => $i['product_id'], 'jumlah' => $i['jumlah'], 'harga' => $i['harga']],
-                static fn($x) => $x !== null
-            ),
-            $items
-        ));
-
-        $id = (int) Db::tx(static fn() => Db::val(
-            'SELECT o_id FROM buat_penjualan(
-                 CAST(:staff AS integer), CAST(:items AS jsonb), CAST(:cust AS integer),
-                 CAST(:nama AS text), CAST(:jam AS integer))',
-            ['staff' => $user['id'], 'items' => $json, 'cust' => $cust, 'nama' => $nama, 'jam' => $jam]
-        ));
-        Http::ok(Transactions::find($id), null, 201);
+        $id = Transactions::createSale((int) $user['id'], $items, $cust, $nama, $jam);
+        $transaction = Transactions::find($id);
+        if ($transaction === null) {
+            throw new HttpException('Penjualan tidak dapat dimuat setelah dibuat', 500);
+        }
+        Http::ok($transaction, null, 201);
     }
 
-    /**
-     * POST /api/admin/transactions/purchases
-     * {"supplier_id":1,"no_referensi":"SJ-001","catatan":"...","update_harga_beli_default":false,
-     *  "items":[{"product_id":1,"jumlah":20,"harga":46000}]}
-     * Membuat pesanan ke supplier (PENDING). Stok bertambah saat diubah ke COMPLETED (barang diterima).
-     */
-    public static function createPurchase(array $params, ?array $user): void
+    public static function createPurchase(?array $user): void
     {
         $in  = new Input(Http::body());
         $sup = $in->int('supplier_id', 1);
@@ -168,11 +144,6 @@ final class TransactionController
         Http::ok(Transactions::find($id), null, 201);
     }
 
-    /**
-     * PATCH /api/admin/transactions/{id}/status
-     * {"status":"COMPLETED","metode_bayar":"TUNAI"} atau {"status":"CANCELLED","catatan":"..."}
-     * COMPLETED = dibayar & barang diserahkan/diterima -> stok fisik berubah (trigger di database).
-     */
     public static function updateStatus(array $params, ?array $user): void
     {
         $in      = new Input(Http::body());
@@ -208,8 +179,7 @@ final class TransactionController
         Http::ok(Transactions::find($params['id']));
     }
 
-    /** GET /api/admin/transactions/{id}/whatsapp - teks & tautan WhatsApp ke pelanggan (hanya penjualan). */
-    public static function whatsapp(array $params, ?array $user): void
+    public static function whatsapp(array $params): void
     {
         $t = Transactions::find($params['id']);
         if ($t === null) {

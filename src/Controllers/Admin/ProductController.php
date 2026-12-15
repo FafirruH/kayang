@@ -10,18 +10,13 @@ use App\Input;
 use App\ProductFilter;
 use App\Transactions;
 
-/**
- * Master barang. Stok fisik TIDAK diubah langsung lewat API ini: perubahan stok hanya
- * lewat transaksi (barang masuk / penjualan) atau penyesuaian stok, agar kartu stok selalu sinkron.
- */
 final class ProductController
 {
     private const LIST_COLS = 'product_id, kode_barang, nama_barang, jenis_barang, merk, harga_beli, harga_jual,
         stok, tertahan, tersedia, stok_minimal, status_stok, aktif,
         (SELECT p.gambar FROM products p WHERE p.id = v_stok_barang.product_id) AS gambar';
 
-    /** GET /api/admin/products?q=&jenis=&status=&aktif=true|false|all */
-    public static function index(array $params, ?array $user): void
+    public static function index(): void
     {
         [$page, $per, $off] = Http::paging();
         [$where, $args]     = ProductFilter::build(true);
@@ -35,8 +30,7 @@ final class ProductController
         Http::ok($rows, Http::meta($page, $per, $total));
     }
 
-    /** GET /api/admin/products/{id} */
-    public static function show(array $params, ?array $user): void
+    public static function show(array $params): void
     {
         $row = Db::one(
             'SELECT v.*, p.diperbarui_pada AS updated_at, p.gambar
@@ -50,11 +44,9 @@ final class ProductController
         Http::ok($row);
     }
 
-    /** POST /api/admin/products (hanya mendaftarkan data master barang). */
-    public static function create(array $params, ?array $user): void
+    public static function create(): void
     {
         $in    = new Input(Http::body());
-        $kode  = $in->str('kode_barang', 2, 30, false, '/^[A-Za-z0-9_-]+$/');
         $nama  = $in->str('nama_barang', 2, 100);
         $jenis = $in->str('jenis_barang', 2, 30);
         $merk  = $in->str('merk', 1, 50, false);
@@ -67,17 +59,7 @@ final class ProductController
         }
         $in->check();
 
-        $id = Db::tx(static function () use ($kode, $nama, $jenis, $merk, $jual, $min): int {
-            if ($kode !== null) {
-                return (int) Db::val(
-                    'INSERT INTO products (kode_barang, nama_barang, jenis_barang, merk,
-                                           harga_jual_default, stok_minimal)
-                     VALUES (:k, :n, :j, :m, :h, :s) RETURNING id',
-                    ['k' => strtoupper($kode), 'n' => $nama, 'j' => $jenis, 'm' => $merk,
-                     'h' => $jual, 's' => $min]
-                );
-            }
-
+        $id = Db::tx(static function () use ($nama, $jenis, $merk, $jual, $min): int {
             $id = (int) Db::val("SELECT nextval(pg_get_serial_sequence('products', 'id'))");
             $baseCode = 'BRG-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
             $code = $baseCode;
@@ -98,7 +80,6 @@ final class ProductController
         Http::ok(Db::one('SELECT ' . self::LIST_COLS . ' FROM v_stok_barang WHERE product_id = :id', ['id' => $id]), null, 201);
     }
 
-    /** PUT /api/admin/products/{id}  (sebagian field boleh) */
     public static function update(array $params, ?array $user): void
     {
         $in = new Input(Http::body());
@@ -116,6 +97,7 @@ final class ProductController
         if ($v !== null) { $f['jenis_barang'] = $v; }
         $v = $in->str('merk', 1, 50, false);
         if ($v !== null) { $f['merk'] = $v; }
+        elseif ($in->has('merk') && is_string($in->raw('merk')) && trim($in->raw('merk')) === '') { $f['merk'] = null; }
         foreach (['harga_jual_default', 'stok_minimal'] as $k) {
             $n = $in->int($k, 0, 2000000000, false);
             if ($n !== null) { $f[$k] = $n; }
@@ -127,17 +109,16 @@ final class ProductController
         if (!$f) {
             throw new HttpException('Tidak ada data yang diubah', 422);
         }
-        // Nama kolom berasal dari daftar tetap di atas (bukan input pengguna).
+
         $set = implode(', ', array_map(static fn(string $k): string => "$k = :$k", array_keys($f)));
         $n = Db::exec("UPDATE products SET $set, diperbarui_pada = now() WHERE id = :id", $f + ['id' => $params['id']]);
         if ($n === 0) {
             throw new HttpException('Barang tidak ditemukan', 404);
         }
-        self::show($params, $user);
+        self::show($params);
     }
 
-    /** DELETE /api/admin/products/{id} - hapus lunak (aktif = false); riwayat transaksi tetap utuh. */
-    public static function destroy(array $params, ?array $user): void
+    public static function destroy(array $params): void
     {
         $n = Db::exec('UPDATE products SET aktif = false, diperbarui_pada = now() WHERE id = :id', ['id' => $params['id']]);
         if ($n === 0) {
@@ -146,8 +127,7 @@ final class ProductController
         Http::ok(['product_id' => $params['id'], 'aktif' => false]);
     }
 
-    /** POST /api/admin/products/{id}/image - unggah gambar JPG, PNG, atau WebP. */
-    public static function uploadImage(array $params, ?array $user): void
+    public static function uploadImage(array $params): void
     {
         $product = Db::one('SELECT id, gambar FROM products WHERE id = :id', ['id' => $params['id']]);
         if ($product === null) {
@@ -172,7 +152,7 @@ final class ProductController
 
         $tmpPath = $file['tmp_name'] ?? '';
         $size = is_string($tmpPath) && is_file($tmpPath) ? filesize($tmpPath) : false;
-        if (!is_string($tmpPath) || !is_uploaded_file($tmpPath) || $size === false || $size < 1) {
+        if (!is_string($tmpPath) || $size === false || $size < 1) {
             throw new HttpException('File gambar tidak valid', 422);
         }
         if ($size > 2 * 1024 * 1024) {
@@ -191,53 +171,46 @@ final class ProductController
             throw new HttpException('Dimensi gambar terlalu besar', 422);
         }
 
-        $directory = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'public'
-            . DIRECTORY_SEPARATOR . 'uploads'
-            . DIRECTORY_SEPARATOR . 'products';
-        if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
-            throw new HttpException('Folder penyimpanan gambar tidak dapat dibuat', 500);
+        $binary = file_get_contents($tmpPath);
+        if ($binary === false || $binary === '') {
+            throw new HttpException('File gambar tidak dapat dibaca', 422);
         }
 
         $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
-        $destination = $directory . DIRECTORY_SEPARATOR . $filename;
-        if (!@move_uploaded_file($tmpPath, $destination)) {
-            throw new HttpException('Gambar gagal disimpan', 500);
-        }
+        $pid = (int) $params['id'];
+        $oldImage = $product['gambar'] ?? null;
 
-        try {
+        Db::tx(static function () use ($filename, $pid, $mime, $binary, $oldImage): void {
+            Db::exec(
+                "INSERT INTO product_images (nama_file, id_barang, mime, data)
+                 VALUES (:f, :id, :m, decode(:b64, 'base64'))",
+                ['f' => $filename, 'id' => $pid, 'm' => $mime, 'b64' => base64_encode($binary)]
+            );
             $updated = Db::exec(
                 'UPDATE products SET gambar = :gambar, diperbarui_pada = now() WHERE id = :id',
-                ['gambar' => $filename, 'id' => $params['id']]
+                ['gambar' => $filename, 'id' => $pid]
             );
-        } catch (\PDOException $e) {
-            if (is_file($destination) && !@unlink($destination)) {
-                error_log('[product-image] Gagal membersihkan file setelah update database gagal: ' . $destination);
+            if ($updated === 0) {
+                throw new HttpException('Barang tidak ditemukan', 404);
             }
-            throw $e;
-        }
-
-        if ($updated === 0) {
-            if (is_file($destination) && !@unlink($destination)) {
-                error_log('[product-image] Gagal membersihkan file produk yang tidak ditemukan: ' . $destination);
+            if (is_string($oldImage) && $oldImage !== $filename) {
+                Db::exec('DELETE FROM product_images WHERE nama_file = :f', ['f' => $oldImage]);
             }
-            throw new HttpException('Barang tidak ditemukan', 404);
-        }
+        });
 
-        $oldImage = $product['gambar'] ?? null;
-        if (is_string($oldImage)
-            && preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp)$/', $oldImage)
-            && $oldImage !== $filename) {
-            $oldPath = $directory . DIRECTORY_SEPARATOR . $oldImage;
-            if (is_file($oldPath) && !@unlink($oldPath)) {
-                error_log('[product-image] Gagal menghapus gambar lama: ' . $oldPath);
+        if (is_string($oldImage) && preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp)$/', $oldImage) === 1) {
+            $oldPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'public'
+                . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'products'
+                . DIRECTORY_SEPARATOR . $oldImage;
+            if (is_file($oldPath)) {
+                @unlink($oldPath);
             }
         }
 
         Http::ok(['product_id' => $params['id'], 'gambar' => $filename]);
     }
 
-    /** DELETE /api/admin/products/{id}/image - hapus gambar barang. */
-    public static function deleteImage(array $params, ?array $user): void
+    public static function deleteImage(array $params): void
     {
         $product = Db::one('SELECT id, gambar FROM products WHERE id = :id', ['id' => $params['id']]);
         if ($product === null) {
@@ -258,6 +231,8 @@ final class ProductController
             throw new HttpException('Gambar barang berubah. Muat ulang data lalu coba lagi.', 409);
         }
 
+        Db::exec('DELETE FROM product_images WHERE nama_file = :f', ['f' => $filename]);
+
         if (preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp)$/', $filename)) {
             $path = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'public'
                 . DIRECTORY_SEPARATOR . 'uploads'
@@ -271,11 +246,7 @@ final class ProductController
         Http::ok(['product_id' => $params['id'], 'gambar' => null]);
     }
 
-    /**
-     * POST /api/admin/stock-adjustments
-     * {"product_id":1,"arah":"TAMBAH"|"KURANG","jumlah":2,"catatan":"Selisih stock opname"}
-     */
-    public static function adjust(array $params, ?array $user): void
+    public static function adjust(?array $user): void
     {
         $in    = new Input(Http::body());
         $pid   = $in->int('product_id', 1);
@@ -285,7 +256,7 @@ final class ProductController
         $in->check();
 
         $tid = (int) Db::tx(static function () use ($user, $pid, $arah, $qty, $alasan) {
-            // Kunci baris barang agar tidak berebut dengan pesanan yang sedang masuk.
+
             $stok = Db::val('SELECT stok FROM products WHERE id = :id AND aktif FOR UPDATE', ['id' => $pid]);
             if ($stok === null) {
                 throw new HttpException('Barang tidak ditemukan atau nonaktif', 404);
@@ -305,7 +276,6 @@ final class ProductController
         Http::ok(Transactions::find($tid), null, 201);
     }
 
-    /** Buat transaksi koreksi (ADJ_IN / ADJ_OUT) satu barang dan langsung COMPLETED. Harus dalam transaksi DB. */
     private static function postAdjustment(int $staffId, int $productId, string $tipe, int $qty, string $catatan): int
     {
         $tid = (int) Db::val(

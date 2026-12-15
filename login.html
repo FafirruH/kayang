@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Masuk - Sumber Lancar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/responsive.css" />
-  <!-- Transisi halus login <-> register (aturan namanya ada di css/responsive.css) -->
+
   <style>@view-transition { navigation: auto; }</style>
   <script src="js/config.js"></script>
   <script src="js/api.js?v=20261117"></script>
+  <script src="js/validation.js" defer></script>
   <script src="js/auth.js" defer></script>
   <script src="js/auth-pages.js" defer></script>
 </head>
@@ -38,7 +40,6 @@
 
         <h1 class="auth-title">Masuk ke Sumber Lancar</h1>
 
-        <!-- Simulasi: diverifikasi js/auth-pages.js terhadap akun di localStorage -->
         <form id="login-form" action="#" novalidate>
           <p class="auth-msg" id="auth-msg" role="alert" hidden></p>
           <div class="auth-field">
@@ -47,6 +48,7 @@
               <img src="assets/icons/user.svg" alt="" width="24" height="24" />
               <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
             </div>
+            <p class="auth-field__error" id="username-error" hidden></p>
           </div>
 
           <div class="auth-field">
@@ -55,8 +57,10 @@
               <img src="assets/icons/lock.svg" alt="" width="24" height="24" />
               <input id="password" name="password" type="password" autocomplete="current-password" required />
             </div>
+            <p class="auth-field__error" id="password-error" hidden></p>
           </div>
 
+          <a href="lupa-password.html" class="auth-forgot">Lupa password?</a>
           <button class="auth-submit" type="submit">Login</button>
         </form>
 

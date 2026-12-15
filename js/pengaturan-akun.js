@@ -1,9 +1,3 @@
-/* ==========================================================================
-   pengaturan-akun.js - halaman Pengaturan Akun (khusus client)
-   Alur: isi form -> Konfirmasi -> popup verifikasi password -> PATCH /api/auth/me
-   Cadangan: bila backend tidak tersedia, memakai akun simulasi di js/auth.js.
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -21,10 +15,9 @@
   var verifyError = document.getElementById("verify-error");
   var verifySubmit = document.getElementById("verify-submit");
   var verifyCancel = document.getElementById("verify-cancel");
-  var pending = null;        // perubahan yang menunggu verifikasi
+  var pending = null;
   var lastFocus = null;
 
-  /* ---------- Util tampilan ---------- */
   function showMessage(text, type) {
     message.textContent = text;
     message.className = "auth-msg auth-msg--" + type;
@@ -47,11 +40,19 @@
     }
   }
 
-  FIELDS.forEach(function (name) {
-    form.elements[name].addEventListener("input", function () { setFieldError(name, ""); });
-  });
+  var validator = window.SLValidate ? SLValidate.attach(form, [
+    { name: "username", required: true,
+      validate: function (v) { return SLValidate.isUsername(v.trim()) ? "" : SLValidate.messages.username; } },
+    { name: "nama_lengkap", required: true,
+      validate: function (v) { return SLValidate.isName(v.trim(), 2, 100) ? "" : SLValidate.messages.nama; } },
+    { name: "no_telepon", required: true, digitOnly: true,
+      validate: function (v) { return SLValidate.isCustomerPhone(v.trim()) ? "" : SLValidate.messages.customerPhone; } },
+    { name: "alamat",
+      validate: function (v) { return SLValidate.cpLen(v.trim()) > 500 ? SLValidate.messages.alamat : ""; } },
+    { name: "password", isBlankEmpty: true,
+      validate: function (v) { return SLValidate.isPassword(v, 6, 72) ? "" : SLValidate.messages.passwordShort; } }
+  ]) : null;
 
-  /* ---------- Isi form dengan data akun ---------- */
   function fill(data) {
     original = {
       username: data.username || "",
@@ -64,6 +65,7 @@
     form.elements.no_telepon.value = original.no_telepon;
     form.elements.alamat.value = original.alamat;
     form.elements.password.value = "";
+    if (validator) validator.clear();
   }
 
   function loadProfile() {
@@ -72,10 +74,9 @@
     if (!window.SLApi) return;
     SLApi.get("/api/auth/me").then(function (res) {
       if (res && res.data && res.data.username) fill(res.data);
-    }).catch(function () { /* tetap pakai data lokal */ });
+    }).catch(function () { });
   }
 
-  /* ---------- Validasi & perubahan ---------- */
   function collectChanges() {
     var values = {
       username: form.elements.username.value.trim(),
@@ -84,16 +85,18 @@
       alamat: form.elements.alamat.value.trim(),
       password: form.elements.password.value
     };
-    var ok = true;
-    function fail(name, text) { setFieldError(name, text); if (ok) form.elements[name].focus(); ok = false; }
-
-    if (values.username.length < 3 || values.username.length > 50) fail("username", "Username 3-50 karakter.");
-    else if (!/^[A-Za-z0-9_.]+$/.test(values.username)) fail("username", "Username hanya boleh huruf, angka, titik, atau garis bawah.");
-    if (values.nama_lengkap.length < 2 || values.nama_lengkap.length > 100) fail("nama_lengkap", "Nama lengkap 2-100 karakter.");
-    if (!/^(08|62)\d{8,13}$/.test(values.no_telepon.replace(/[\s\-().+]/g, ""))) fail("no_telepon", "Masukkan nomor WhatsApp yang valid, contoh: 081234567890.");
-    if (values.alamat.length > 500) fail("alamat", "Alamat maksimal 500 karakter.");
-    if (values.password !== "" && (values.password.length < 6 || values.password.length > 72)) fail("password", "Password baru 6-72 karakter.");
-    if (!ok) return null;
+    if (validator) {
+      if (!validator.validateAll()) return null;
+    } else {
+      var ok = true;
+      function fail(name, text) { setFieldError(name, text); if (ok) form.elements[name].focus(); ok = false; }
+      if (!SLValidate.isUsername(values.username)) fail("username", SLValidate.messages.username);
+      if (!SLValidate.isName(values.nama_lengkap, 2, 100)) fail("nama_lengkap", SLValidate.messages.nama);
+      if (!SLValidate.isCustomerPhone(values.no_telepon.replace(/[\s\-().+]/g, ""))) fail("no_telepon", SLValidate.messages.customerPhone);
+      if (SLValidate.cpLen(values.alamat) > 500) fail("alamat", SLValidate.messages.alamat);
+      if (values.password !== "" && !SLValidate.isPassword(values.password, 6, 72)) fail("password", SLValidate.messages.passwordShort);
+      if (!ok) return null;
+    }
 
     var changes = {};
     if (values.username.toLowerCase() !== original.username.toLowerCase()) changes.username = values.username;
@@ -104,7 +107,6 @@
     return changes;
   }
 
-  /* ---------- Popup verifikasi ---------- */
   function openModal() {
     lastFocus = document.activeElement;
     verifyInput.value = "";
@@ -135,7 +137,7 @@
   document.addEventListener("keydown", function (event) {
     if (modal.hidden) return;
     if (event.key === "Escape") { closeModal(); return; }
-    if (event.key === "Tab") {     // fokus tetap di dalam popup
+    if (event.key === "Tab") {
       var items = modal.querySelectorAll("input, button");
       var first = items[0], last = items[items.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -143,9 +145,7 @@
     }
   });
 
-  /* ---------- Simpan ---------- */
   function afterSaved(data) {
-    // Samakan sesi di browser agar navbar langsung memakai username/nama baru
     try {
       var raw = localStorage.getItem(Auth.SESSION_KEY);
       var session = raw ? JSON.parse(raw) : null;
@@ -154,7 +154,7 @@
         session.name = data.nama_lengkap || session.name;
         localStorage.setItem(Auth.SESSION_KEY, JSON.stringify(session));
       }
-    } catch (e) { /* abaikan */ }
+    } catch (e) { }
 
     closeModal();
     fill({
@@ -190,7 +190,6 @@
       verifySubmit.textContent = "Verifikasi";
     }
 
-    // Backend (PostgreSQL) dulu
     if (window.SLApi) {
       var body = { current_password: current };
       Object.keys(pending).forEach(function (k) { body[k] = pending[k]; });
@@ -204,7 +203,6 @@
           done();
           if (err && err.status === 422 && err.details) {
             if (handleFieldErrors(err.details)) { verifyInput.focus(); return; }
-            // Galat field lain (mis. username sudah dipakai): tutup popup, tampilkan di form
             var details = err.details;
             closeModal();
             Object.keys(details).forEach(function (key) {
@@ -214,7 +212,6 @@
             return;
           }
           if (err && err.status === 0 && Auth.updateProfile) {
-            // Backend tidak terjangkau: coba akun simulasi lokal
             var local = Auth.updateProfile(current, pending);
             if (local.ok) { afterSaved(pending); return; }
             modalError(local.error);
@@ -232,7 +229,6 @@
     else modalError(local.error);
   });
 
-  /* ---------- Tombol Konfirmasi ---------- */
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     showMessage("", "info");
