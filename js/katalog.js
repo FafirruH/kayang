@@ -29,6 +29,7 @@
 
   function cardHTML(p) {
     var habis = p.status_stok === "Habis";
+    var categoryName = p.category_name || p.jenis_barang || "Lainnya";
     var imageUrl = SLApi.productImageUrl(p.gambar);
     var productImage = imageUrl
       ? '<img class="product-card__photo" src="' + escHtml(imageUrl) +
@@ -55,17 +56,17 @@
         ' data-product-id="' + p.product_id + '"' +
         ' data-nama="' + escHtml(p.nama_barang) + '"' +
         ' data-harga="' + (p.harga_jual || 0) + '"' +
-        ' data-jenis="' + escHtml(p.jenis_barang) + '"' +
+        ' data-jenis="' + escHtml(categoryName) + '"' +
         ' aria-label="Tambah ' + escHtml(p.nama_barang) + ' ke keranjang">' +
         "<span>+ Keranjang</span>" +
       "</button>";
 
     return (
       '<article class="product-card" data-category="' +
-        escHtml(p.jenis_barang.toLowerCase()) + '">' +
+        escHtml(categoryName.toLowerCase()) + '">' +
         '<a class="product-card__media" href="produk.html?id=' + p.product_id + '"' +
           ' aria-label="Lihat detail ' + escHtml(p.nama_barang) + '">' +
-          '<span class="product-card__tag">' + escHtml(p.jenis_barang) + "</span>" +
+          '<span class="product-card__tag">' + escHtml(categoryName) + "</span>" +
           productImage +
         "</a>" +
         '<div class="product-card__body">' +
@@ -134,12 +135,14 @@
       .then(function (json) {
         var categories = Array.isArray(json.data) ? json.data : [];
         categories.forEach(function (item) {
+          var categoryName = item.name || item.jenis;
+          if (!categoryName) return;
           var chip = document.createElement("button");
           chip.type = "button";
           chip.className = "chip";
           chip.dataset.filter = "kategori";
-          chip.dataset.jenis = item.jenis;
-          chip.textContent = item.jenis;
+          chip.dataset.jenis = categoryName;
+          chip.textContent = categoryName;
           filters.appendChild(chip);
         });
       })

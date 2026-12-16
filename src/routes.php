@@ -34,6 +34,7 @@ return static function (Router $r): void {
     $r->add('GET',  '/api/orders/{id}',          [OrderController::class, 'show'],   $shopper);
     $r->add('POST', '/api/orders/{id}/cancel',   [OrderController::class, 'cancel'], $shopper);
 
+    $r->add('GET',    '/api/admin/categories',      [ProductController::class, 'categories'], $admin);
     $r->add('GET',    '/api/admin/products',        [ProductController::class, 'index'],   $staff);
     $r->add('GET',    '/api/admin/products/{id}',   [ProductController::class, 'show'],    $staff);
     $r->add('POST',   '/api/admin/products',        [ProductController::class, 'create'],  $admin);

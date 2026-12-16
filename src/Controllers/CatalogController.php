@@ -29,7 +29,8 @@ final class CatalogController
 
         $total = (int) Db::val("SELECT COUNT(*) FROM v_stok_barang WHERE $where", $args);
         $rows  = Db::all(
-            "SELECT product_id, kode_barang, nama_barang, jenis_barang, merk, harga_jual, tersedia, status_stok,
+            "SELECT product_id, kode_barang, nama_barang, category_id, category_name,
+                    category_name AS jenis_barang, merk, harga_jual, tersedia, status_stok,
                     (SELECT p.gambar FROM products p WHERE p.id = v_stok_barang.product_id) AS gambar
                FROM v_stok_barang
               WHERE $where
@@ -43,7 +44,8 @@ final class CatalogController
     public static function product(array $params): void
     {
         $row = Db::one(
-            'SELECT product_id, kode_barang, nama_barang, jenis_barang, merk, harga_jual, tersedia, status_stok,
+            'SELECT product_id, kode_barang, nama_barang, category_id, category_name,
+                    category_name AS jenis_barang, merk, harga_jual, tersedia, status_stok,
                     (SELECT p.gambar FROM products p WHERE p.id = v_stok_barang.product_id) AS gambar
                FROM v_stok_barang
               WHERE product_id = :id AND aktif',
@@ -58,9 +60,12 @@ final class CatalogController
     public static function categories(): void
     {
         Http::ok(Db::all(
-            'SELECT jenis_barang AS jenis, COUNT(*) AS jumlah
-               FROM v_stok_barang WHERE aktif
-              GROUP BY jenis_barang ORDER BY jenis_barang'
+            'SELECT c.id, c.name, c.name AS jenis, COUNT(*) AS jumlah
+               FROM categories c
+               JOIN products p ON p.category_id = c.id
+              WHERE p.aktif
+              GROUP BY c.id, c.name
+              ORDER BY LOWER(TRIM(c.name)), c.id'
         ));
     }
 }

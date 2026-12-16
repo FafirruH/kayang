@@ -40,7 +40,7 @@
     username:          "Username hanya boleh 3-50 karakter berupa huruf, angka, titik, atau garis bawah.",
     nama:              "Nama lengkap harus 2-100 karakter.",
     password:          "Password minimal 8 karakter dan maksimal 72 byte.",
-    passwordShort:     "Password minimal 6 karakter.",
+    passwordShort:     "Password minimal 8 karakter.",
     passwordConfirm:   "Konfirmasi password tidak cocok.",
     customerPhone:     "Masukkan nomor WhatsApp yang valid, contoh: 081234567890.",
     customerPhoneOnly: "Nomor WhatsApp hanya boleh berisi angka.",

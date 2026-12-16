@@ -1,9 +1,13 @@
+-- PENTING: password admin dibuat acak dan hanya ditampilkan sekali sebagai NOTICE.
+-- Simpan password dari output psql sebelum menutup terminal; password tidak dapat dipulihkan.
+-- Skrip ini menghapus dan membuat ulang tabel/view. Jalankan hanya pada database baru/kosong.
 SET TIME ZONE 'Asia/Jakarta';
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 DROP VIEW     IF EXISTS v_laporan_laba_rugi, v_laporan_adj_out, v_kartu_stok, v_transaksi_header, v_stok_barang CASCADE;
 DROP TABLE    IF EXISTS product_images, rate_limit_hits, app_settings, app_sessions,
-                                transaction_detail_costs, inventory_batches, transaction_details, transactions, products, suppliers, users CASCADE;
+                                transaction_detail_costs, inventory_batches, transaction_details, transactions,
+                                products, categories, suppliers, users CASCADE;
 DROP SEQUENCE IF EXISTS seq_faktur_out, seq_faktur_in, seq_faktur_adj;
 DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer, integer);
 DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer);
@@ -42,12 +46,26 @@ CREATE TABLE suppliers (
   dibuat_pada   TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
+CREATE TABLE categories (
+  id         SERIAL PRIMARY KEY,
+  name       VARCHAR(100) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX idx_categories_name_normalized ON categories (LOWER(TRIM(name)));
+
+INSERT INTO categories (name) VALUES
+  ('Oli & Pelumas'),
+  ('Kampas Rem'),
+  ('Ban & Velg'),
+  ('Busi & Kelistrikan'),
+  ('Filter'),
+  ('Lainnya');
+
 CREATE TABLE products (
   id                 SERIAL       PRIMARY KEY,
   kode_barang        VARCHAR(30)  NOT NULL UNIQUE,
   nama_barang        VARCHAR(100) NOT NULL,
-  jenis_barang       VARCHAR(30)  NOT NULL
-                       CHECK (length(trim(jenis_barang)) >= 2 AND length(jenis_barang) <= 30),
+  category_id        INTEGER      REFERENCES categories (id) ON DELETE SET NULL,
   merk               VARCHAR(50),
   gambar             VARCHAR(255),
   harga_beli_default INTEGER      NOT NULL DEFAULT 0 CHECK (harga_beli_default >= 0),
@@ -57,7 +75,7 @@ CREATE TABLE products (
   aktif              BOOLEAN      NOT NULL DEFAULT TRUE,
   diperbarui_pada    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_products_jenis ON products (jenis_barang);
+CREATE INDEX idx_products_category ON products (category_id);
 
 CREATE TABLE transactions (
   id                        SERIAL       PRIMARY KEY,
@@ -475,7 +493,9 @@ FROM (
   SELECT p.id                           AS product_id,
          p.kode_barang,
          p.nama_barang,
-         p.jenis_barang,
+         p.category_id,
+         COALESCE(c.name, 'Lainnya')    AS category_name,
+         COALESCE(c.name, 'Lainnya')    AS jenis_barang,
          p.merk,
          p.harga_jual_default           AS harga_jual,
          p.harga_beli_default           AS harga_beli,
@@ -485,6 +505,7 @@ FROM (
          COALESCE(h.tertahan, 0)        AS tertahan,
          p.stok - COALESCE(h.tertahan, 0) AS tersedia
   FROM products p
+  LEFT JOIN categories c ON c.id = p.category_id
   LEFT JOIN (
     SELECT d.id_barang, SUM(d.jumlah) AS tertahan
     FROM transaction_details d

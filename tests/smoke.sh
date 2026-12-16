@@ -13,7 +13,7 @@ C=$(mktemp); A=$(mktemp)
 say() { printf '\n\n== %s\n' "$1"; }
 
 say "health";                      curl -s "$BASE/api/health"
-say "katalog (Oli, 3 item)";       curl -s "$BASE/api/products?jenis=Oli&per_page=3"
+say "katalog (Oli & Pelumas, 3 item)"; curl -s "$BASE/api/products?jenis=Oli%20%26%20Pelumas&per_page=3"
 say "tanpa login -> 401";          curl -s "$BASE/api/orders"
 say "login pelanggan (budi)";      curl -s -c "$C" -H "$J" -d '{"username":"budi","password":"client123"}' "$BASE/api/auth/login"
 say "pelanggan ke admin -> 403";   curl -s -b "$C" "$BASE/api/admin/dashboard"

@@ -220,13 +220,14 @@ final class ReportController
     private static function topProducts(int $days, int $min, int $limit): array
     {
         return Db::all(
-            "SELECT p.kode_barang, p.nama_barang, p.jenis_barang,
+            "SELECT p.kode_barang, p.nama_barang, COALESCE(cat.name, 'Lainnya') AS jenis_barang,
                     SUM(d.jumlah)   AS terjual,
                     SUM(d.subtotal) AS omzet,
                     SUM(d.subtotal - COALESCE(c.modal, d.jumlah::bigint * d.harga_modal)) AS laba_kotor
                FROM transaction_details d
                JOIN transactions t ON t.id = d.id_transaksi
                JOIN products     p ON p.id = d.id_barang
+               LEFT JOIN categories cat ON cat.id = p.category_id
                LEFT JOIN LATERAL (
                  SELECT SUM(c.jumlah::bigint * c.harga_modal_satuan) AS modal
                    FROM transaction_detail_costs c
@@ -235,7 +236,7 @@ final class ReportController
                ) c ON TRUE
               WHERE t.tipe_transaksi = 'OUT' AND t.status = 'COMPLETED'
                 AND t.selesai_pada >= now() - make_interval(days => CAST(:hari AS integer))
-              GROUP BY p.id
+              GROUP BY p.id, cat.name
              HAVING SUM(d.jumlah) >= :min
               ORDER BY terjual DESC, omzet DESC
               LIMIT :lim",
@@ -246,15 +247,16 @@ final class ReportController
     private static function byCategory(): array
     {
         return Db::all(<<<'SQL'
-            SELECT p.jenis_barang,
+            SELECT COALESCE(c.name, 'Lainnya') AS jenis_barang,
                    COUNT(DISTINCT t.id) AS jumlah_transaksi,
                    SUM(d.jumlah)        AS unit_terjual,
                    SUM(d.subtotal)      AS omzet
               FROM products p
+              LEFT JOIN categories c         ON c.id = p.category_id
               JOIN transaction_details d ON d.id_barang = p.id
               JOIN transactions t        ON t.id = d.id_transaksi
              WHERE t.tipe_transaksi = 'OUT' AND t.status = 'COMPLETED'
-             GROUP BY p.jenis_barang
+             GROUP BY c.id, c.name
             HAVING SUM(d.subtotal) >= 100000
              ORDER BY omzet DESC
             SQL);

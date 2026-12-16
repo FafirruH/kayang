@@ -21,13 +21,13 @@ final class ProductFilter
         $q = Http::query('q');
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_\\') . '%';
-            $where[] = '(nama_barang ILIKE :q1 OR jenis_barang ILIKE :q2 OR kode_barang ILIKE :q3)';
+            $where[] = '(nama_barang ILIKE :q1 OR category_name ILIKE :q2 OR kode_barang ILIKE :q3)';
             $args += ['q1' => $like, 'q2' => $like, 'q3' => $like];
         }
 
         $jenis = Http::query('jenis');
         if ($jenis !== '' && strtolower($jenis) !== 'semua') {
-            $where[] = 'LOWER(jenis_barang) = LOWER(:jenis)';
+            $where[] = 'LOWER(TRIM(category_name)) = LOWER(TRIM(:jenis))';
             $args['jenis'] = $jenis;
         }
 

@@ -2,6 +2,11 @@
 
 Aplikasi web untuk toko sparepart dan bengkel motor. Pelanggan bisa cek katalog, pesan via WhatsApp, dan memanggil montir. Admin mengelola stok, transaksi, dan akun dari panel admin.
 
+> **Penting:** Bootstrap database membuat password awal `admin` secara acak dan
+> hanya menampilkannya sekali melalui PostgreSQL `RAISE NOTICE`. Salin dan simpan
+> password dari output `psql` sebelum menutup terminal; password tersebut tidak
+> dapat ditampilkan kembali.
+
 ---
 
 ## Daftar Isi
@@ -112,7 +117,8 @@ kayang/
 │
 ├── sql/
 │   ├── migrations/         # Migrasi database tanpa reset
-│   │   └── 2026_11_24_vercel_support.sql   # Tabel sesi, pengaturan, rate limit, gambar
+│   │   ├── 2026_11_24_vercel_support.sql   # Tabel sesi, pengaturan, rate limit, gambar
+│   │   └── 2026_12_16_categories.sql      # Master kategori dan migrasi data barang
 │   ├── bengkel.sql         # Bootstrap skema lengkap untuk database baru
 │   └── dummy.sql           # Data uji (development saja; tidak masuk Git)
 ├── tests/                  # Smoke test
@@ -172,11 +178,15 @@ File tersebut berisi skema lengkap, fungsi, trigger, dan view dalam satu skrip
 (hanya akun `admin`; data uji ada di `sql/dummy.sql`). Skrip ini menjalankan perintah `DROP`; gunakan hanya untuk
 instalasi baru atau database test kosong, jangan jalankan pada database yang
 sudah berisi data. Untuk database yang sudah ada, backup dulu sebelum menjalankan migrasi.
-Untuk database yang sudah berjalan sebelum dukungan Vercel, jalankan
-`sql/migrations/2026_11_24_vercel_support.sql` (aman diulang, tidak menghapus data).
+Jika database belum memiliki dukungan Vercel, jalankan
+`sql/migrations/2026_11_24_vercel_support.sql` terlebih dahulu. Pada semua
+database yang masih memakai kolom kategori teks `jenis_barang`, jalankan
+`sql/migrations/2026_12_16_categories.sql` untuk menerapkan kategori dinamis.
+Migrasi kategori memindahkan nilai kategori lama dan mempertahankan relasi barang.
 Gambar dapat di-crop 1:1 sebelum diunggah; hasil JPG dibatasi 2 MB dan disimpan
 di tabel `product_images` (tidak lagi di `public/uploads/`).
-Password admin acak hanya muncul sebagai `NOTICE`; jalankan lewat `psql` agar terlihat.
+Jalankan bootstrap lewat `psql` dan pastikan output `NOTICE` terlihat agar password
+admin awal dapat disimpan.
 
 **3. Salin file konfigurasi**
 
@@ -293,7 +303,8 @@ runtime komunitas [`vercel-php`](https://github.com/vercel-community/php) (PHP 8
    psql "$DATABASE_URL" -f sql/dummy.sql          # opsional, hanya untuk uji coba
    psql "$DATABASE_URL" -c "ALTER DATABASE neondb SET timezone = 'Asia/Jakarta'"   # ganti nama DB
    ```
-   Database lama: jalankan `sql/migrations/2026_11_24_vercel_support.sql` saja.
+   Database lama: jalankan migrasi Vercel bila belum pernah diterapkan, lalu
+   `sql/migrations/2026_12_16_categories.sql` untuk memindahkan kategori barang.
 3. **Set environment variable** di Vercel (lihat `.env.example`): `DATABASE_URL` wajib;
    `WA_NUMBER` opsional. Jangan commit file `config.local.php`.
 4. **Deploy**: hubungkan repositori GitHub ke Vercel, atau jalankan `vercel --prod`.
@@ -344,6 +355,7 @@ runtime komunitas [`vercel-php`](https://github.com/vercel-community/php) (PHP 8
 |--------|----------|-----------|
 | GET | `/api/admin/products` | Daftar barang |
 | GET | `/api/admin/products/{id}` | Detail barang |
+| GET | `/api/admin/categories` | Daftar kategori untuk form barang |
 | POST | `/api/admin/products` | Tambah barang baru |
 | PUT | `/api/admin/products/{id}` | Edit barang |
 | DELETE | `/api/admin/products/{id}` | Nonaktifkan barang |
@@ -411,7 +423,9 @@ runtime komunitas [`vercel-php`](https://github.com/vercel-community/php) (PHP 8
 ## Akun Demo
 
 Bootstrap membuat password acak untuk akun `admin` dan menampilkannya sekali
-sebagai PostgreSQL `NOTICE`. Simpan password tersebut dengan aman. 
+sebagai PostgreSQL `NOTICE`. **Salin dan simpan password itu dari output saat
+menjalankan `sql/bengkel.sql`; setelah proses selesai, password tidak dapat
+ditampilkan kembali.**
 Untuk pengujian lokal tersedia akun `slamet` / `montir123` (MECHANIC) dan
 `budi` / `client123` (CUSTOMER). Data uji (`sql/dummy.sql`) berisi 30 produk,
 11 pembelian dengan variasi harga untuk menguji FIFO, serta penjualan dalam berbagai status.
@@ -424,21 +438,24 @@ Untuk pengujian lokal tersedia akun `slamet` / `montir123` (MECHANIC) dan
 
 ## Kategori Barang
 
-Kategori barang dapat diisi bebas melalui form admin, sepanjang 2–30 karakter. Katalog mengambil pilihan filter dari kategori barang aktif yang tersedia.
+Kategori barang disimpan pada tabel master `categories`. Form barang menyediakan
+kategori yang sudah ada atau pembuatan kategori baru tanpa meninggalkan form.
+Nama kategori unik secara case-insensitive setelah spasi tepi di-trim. Jika
+kategori dihapus, barang terkait tetap ada dan `category_id` menjadi `NULL`.
+Katalog mengambil pilihan filter dari kategori yang dipakai barang aktif.
 
 | Contoh kategori awal |
 |----------|
-| Oli |
-| Rem |
-| Busi |
-| Ban |
-| Aki |
-| Rantai |
+| Oli & Pelumas |
+| Kampas Rem |
+| Ban & Velg |
+| Busi & Kelistrikan |
 | Filter |
+| Lainnya |
 
-`sql/bengkel.sql` sudah memuat kategori bebas (2–30 karakter) dan struktur FIFO.
-File ini ditujukan untuk instalasi baru; jangan jalankan bootstrap pada database
-yang sudah berisi data.
+`sql/bengkel.sql` membuat tabel kategori dan data awal untuk instalasi baru.
+Untuk database yang sudah memiliki data, jalankan migrasi kategori; jangan
+jalankan bootstrap pada database tersebut.
 
 Setiap transaksi Barang Masuk menyimpan harga beli aktual per barang sebagai satu lapisan stok. Penjualan dan koreksi stok keluar mengurangi lapisan tertua lebih dahulu (FIFO), dan laporan laba menggunakan modal dari lapisan yang terpakai. Harga jual tidak berubah. Harga beli default produk tetap menunjukkan harga pembelian terakhir untuk membantu input transaksi baru.
 

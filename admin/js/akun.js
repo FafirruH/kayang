@@ -137,7 +137,7 @@
     { name: "alamat", errorId: "akun-alamat-error",
       validate: function (v) { return SLValidate.cpLen(v.trim()) > 500 ? SLValidate.messages.alamat : ""; } },
     { name: "password", errorId: "akun-password-error",
-      validate: function (v) { return v === "" || SLValidate.isPassword(v, 6, 72) ? "" : SLValidate.messages.passwordShort; } }
+      validate: function (v) { return v === "" || SLValidate.isPassword(v, 8, 72) ? "" : SLValidate.messages.passwordShort; } }
   ]) : null;
 
   function openModal(data) {

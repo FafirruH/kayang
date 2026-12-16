@@ -51,6 +51,9 @@
   var id = params.get("id");
 
   var katSelect = document.getElementById("kategori-select");
+  var newCategoryWrap = document.getElementById("new-category-wrap");
+  var newCategoryInput = document.getElementById("new-category-input");
+  var categoryLoadError = null;
 
   function showStatus(kind, text) {
     statusEl.className   = "form-status form-status--" + kind;
@@ -59,7 +62,8 @@
   }
 
   function setError(name, msg) {
-    var input = name === "jenis_barang" ? katSelect : form.elements[name];
+    var input = name === "category_id" ? katSelect
+      : (name === "new_category" ? newCategoryInput : form.elements[name]);
     var errEl = document.getElementById(name + "-error");
     if (!errEl) return;
     if (msg) {
@@ -73,8 +77,48 @@
   }
 
   function clearErrors() {
-    ["nama_barang", "jenis_barang", "harga_jual_default", "gambar"].forEach(function (n) {
+    ["nama_barang", "category_id", "new_category", "harga_jual_default", "gambar"].forEach(function (n) {
       setError(n, "");
+    });
+  }
+
+  function syncCategoryInput() {
+    var isNew = !!katSelect && katSelect.value === "__new__";
+    if (newCategoryWrap) newCategoryWrap.hidden = !isNew;
+    if (newCategoryInput) {
+      newCategoryInput.required = isNew;
+      if (!isNew) newCategoryInput.value = "";
+    }
+    if (!isNew) setError("new_category", "");
+  }
+
+  function loadCategories() {
+    if (!katSelect) return Promise.reject(new Error("Form kategori tidak tersedia."));
+    return SLApi.get("/api/admin/categories").then(function (res) {
+      var categories = Array.isArray(res.data) ? res.data : [];
+      katSelect.innerHTML = "";
+
+      var placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Pilih kategori...";
+      katSelect.appendChild(placeholder);
+
+      categories.forEach(function (category) {
+        var option = document.createElement("option");
+        option.value = String(category.id);
+        option.textContent = category.name;
+        katSelect.appendChild(option);
+      });
+
+      var addOption = document.createElement("option");
+      addOption.value = "__new__";
+      addOption.textContent = "+ Tambah Kategori Baru...";
+      katSelect.appendChild(addOption);
+      syncCategoryInput();
+    }).catch(function (error) {
+      categoryLoadError = error;
+      katSelect.innerHTML = '<option value="">Gagal memuat kategori</option>';
+      throw error;
     });
   }
 
@@ -298,11 +342,16 @@
     showSavedImage(null);
     titleEl.textContent = "Tambah Barang";
     submitEl.textContent = "Simpan Barang";
-    submitEl.disabled = false;
+    submitEl.disabled = !!categoryLoadError;
     document.title = "Tambah Barang - Admin Sumber Lancar";
     var stokInfo = document.getElementById("stok-info");
     if (stokInfo) stokInfo.hidden = true;
-    statusEl.hidden = true;
+    if (categoryLoadError) {
+      showStatus("error", "Daftar kategori gagal dimuat. Tutup lalu muat ulang halaman untuk mencoba lagi.");
+    } else {
+      statusEl.hidden = true;
+    }
+    syncCategoryInput();
     if (modal) modal.hidden = false;
   }
 
@@ -317,6 +366,7 @@
     titleEl.textContent = "Edit Barang";
     submitEl.textContent = "Simpan Perubahan";
     document.title = "Edit Barang - Admin Sumber Lancar";
+    syncCategoryInput();
     if (modal) modal.hidden = false;
     setModeEdit();
   }
@@ -362,9 +412,17 @@
     var nama = (form.elements.nama_barang.value || "").trim();
     check("nama_barang", nama.length >= 2, "Nama barang minimal 2 karakter.");
 
-    var jenis = katSelect ? katSelect.value : "";
-    check("jenis_barang", jenis.trim().length >= 2 && jenis.trim().length <= 30,
-      "Kategori wajib diisi (2–30 karakter).");
+    var categorySelection = katSelect ? katSelect.value : "";
+    var newCategory = newCategoryInput ? newCategoryInput.value.trim() : "";
+    if (categorySelection === "__new__") {
+      check("category_id", true, "");
+      check("new_category",
+        Array.from(newCategory).length >= 2 && Array.from(newCategory).length <= 100,
+        "Nama kategori baru wajib 2–100 karakter.");
+    } else {
+      check("new_category", true, "");
+      check("category_id", !!categorySelection || !!id, "Pilih kategori atau masukkan kategori baru.");
+    }
 
     var harga = form.elements.harga_jual_default.value.trim();
     check("harga_jual_default", /^\d+$/.test(harga), "Masukkan harga berupa angka bulat.");
@@ -389,7 +447,13 @@
     var el = form.elements[name];
     if (el) el.addEventListener("input", function () { setError(name, ""); });
   });
-  if (katSelect) katSelect.addEventListener("input", function () { setError("jenis_barang", ""); });
+  if (katSelect) katSelect.addEventListener("change", function () {
+    syncCategoryInput();
+    setError("category_id", "");
+  });
+  if (newCategoryInput) newCategoryInput.addEventListener("input", function () {
+    setError("new_category", "");
+  });
   function handleImageChange(event) {
     setError("gambar", "");
     var file = event.target.files && event.target.files[0];
@@ -488,7 +552,10 @@
         form.elements.harga_jual_default.value = p.harga_jual            || p.harga_jual_default || 0;
         form.elements.stok_minimal.value       = p.stok_minimal          || 0;
         form.elements.merk.value               = p.merk                  || "";
-        if (katSelect) katSelect.value         = p.jenis_barang          || "";
+        if (katSelect) {
+          katSelect.value = p.category_id ? String(p.category_id) : "";
+          syncCategoryInput();
+        }
         showSavedImage(p.gambar);
 
         statusEl.hidden   = true;
@@ -515,12 +582,16 @@
 
     var payload = {
       nama_barang:        (form.elements.nama_barang.value || "").trim(),
-      jenis_barang:       katSelect ? katSelect.value : "",
       harga_jual_default: parseInt(form.elements.harga_jual_default.value, 10),
       stok_minimal:       parseInt(form.elements.stok_minimal.value       || "0", 10),
       merk:               id ? (form.elements.merk.value || "").trim()
                              : ((form.elements.merk.value || "").trim() || undefined)
     };
+    if (katSelect && katSelect.value === "__new__") {
+      payload.new_category = newCategoryInput ? newCategoryInput.value.trim() : "";
+    } else {
+      payload.category_id = katSelect && katSelect.value ? Number(katSelect.value) : null;
+    }
 
     var isNew = !id;
     var imageFileToUpload = selectedImageFile;
@@ -588,10 +659,24 @@
       });
   });
 
-  if (id) {
-    if (modal) modal.hidden = false;
-    setModeEdit();
-  } else if (params.get("new") === "1") {
-    openAddModal();
-  }
+  if (addBtn) addBtn.disabled = true;
+  loadCategories()
+    .then(function () {
+      if (addBtn) addBtn.disabled = false;
+      if (id) {
+        if (modal) modal.hidden = false;
+        setModeEdit();
+      } else if (params.get("new") === "1") {
+        openAddModal();
+      }
+    })
+    .catch(function (error) {
+      console.error("[stok-form.js] Gagal memuat kategori:", error);
+      if (addBtn) addBtn.disabled = false;
+      if (id || params.get("new") === "1") {
+        if (modal) modal.hidden = false;
+        submitEl.disabled = true;
+        showStatus("error", "Daftar kategori gagal dimuat. Tutup lalu muat ulang halaman untuk mencoba lagi.");
+      }
+    });
 })();

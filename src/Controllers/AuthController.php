@@ -129,8 +129,12 @@ final class AuthController
                 : $in->str('alamat', 1, 500, false);
         }
         if ($in->has('password') && $in->raw('password') !== '' && $in->raw('password') !== null) {
-            $pw = $in->password('password', 6, 72);
-            if ($pw !== null) { $f['kata_sandi_hash'] = password_hash($pw, PASSWORD_BCRYPT); }
+            $pw = $in->password('password', 1, 72);
+            if ($pw !== null && mb_strlen($pw) < 8) {
+                $in->error('password', 'Password minimal 8 karakter.');
+            } elseif ($pw !== null) {
+                $f['kata_sandi_hash'] = password_hash($pw, PASSWORD_BCRYPT);
+            }
         }
         $in->check();
         if (!$f) {

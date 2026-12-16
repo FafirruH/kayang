@@ -137,9 +137,17 @@
         <div class="form-row">
           <div class="form-field">
             <label class="form-field__label" for="kategori-select">Kategori</label>
-            <input class="form-input" id="kategori-select" type="text" maxlength="30"
-                   placeholder="Contoh: Oli atau Aksesoris" autocomplete="off" />
-            <p class="form-field__error" id="jenis_barang-error" hidden></p>
+            <select class="form-input" id="kategori-select" name="category_id">
+              <option value="">Pilih kategori...</option>
+              <option value="__new__">+ Tambah Kategori Baru...</option>
+            </select>
+            <div class="form-field" id="new-category-wrap" hidden>
+              <label class="form-field__label" for="new-category-input">Nama Kategori Baru</label>
+              <input class="form-input" id="new-category-input" name="new_category" type="text"
+                     maxlength="100" placeholder="Masukkan nama kategori" autocomplete="off" />
+              <p class="form-field__error" id="new_category-error" hidden></p>
+            </div>
+            <p class="form-field__error" id="category_id-error" hidden></p>
           </div>
 
           <div class="form-field">

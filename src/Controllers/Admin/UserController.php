@@ -61,7 +61,10 @@ final class UserController
     {
         $in       = new Input(Http::body());
         $username = $in->str('username', 3, 50, true, '/^[A-Za-z0-9_.]+$/');
-        $password = $in->password('password', 6, 72);
+        $password = $in->password('password', 1, 72);
+        if ($password !== null && mb_strlen($password) < 8) {
+            $in->error('password', 'Password minimal 8 karakter.');
+        }
         $nama     = $in->str('nama_lengkap', 2, 100);
         $telp     = $in->str('no_telepon', 8, 20, true, '/^[0-9+\- ]+$/');
         $alamat   = $in->str('alamat', 1, 500, false);
@@ -116,8 +119,12 @@ final class UserController
                 : $in->str('alamat', 1, 500, false);
         }
         if ($in->has('password')) {
-            $pw = $in->password('password', 6, 72);
-            if ($pw !== null) { $f['kata_sandi_hash'] = password_hash($pw, PASSWORD_BCRYPT); }
+            $pw = $in->password('password', 1, 72);
+            if ($pw !== null && mb_strlen($pw) < 8) {
+                $in->error('password', 'Password minimal 8 karakter.');
+            } elseif ($pw !== null) {
+                $f['kata_sandi_hash'] = password_hash($pw, PASSWORD_BCRYPT);
+            }
         }
         $in->check();
         if (!$f) {

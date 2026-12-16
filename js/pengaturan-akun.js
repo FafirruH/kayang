@@ -50,7 +50,7 @@
     { name: "alamat",
       validate: function (v) { return SLValidate.cpLen(v.trim()) > 500 ? SLValidate.messages.alamat : ""; } },
     { name: "password", isBlankEmpty: true,
-      validate: function (v) { return SLValidate.isPassword(v, 6, 72) ? "" : SLValidate.messages.passwordShort; } }
+      validate: function (v) { return SLValidate.isPassword(v, 8, 72) ? "" : SLValidate.messages.passwordShort; } }
   ]) : null;
 
   function fill(data) {
@@ -94,7 +94,7 @@
       if (!SLValidate.isName(values.nama_lengkap, 2, 100)) fail("nama_lengkap", SLValidate.messages.nama);
       if (!SLValidate.isCustomerPhone(values.no_telepon.replace(/[\s\-().+]/g, ""))) fail("no_telepon", SLValidate.messages.customerPhone);
       if (SLValidate.cpLen(values.alamat) > 500) fail("alamat", SLValidate.messages.alamat);
-      if (values.password !== "" && !SLValidate.isPassword(values.password, 6, 72)) fail("password", SLValidate.messages.passwordShort);
+      if (values.password !== "" && !SLValidate.isPassword(values.password, 8, 72)) fail("password", SLValidate.messages.passwordShort);
       if (!ok) return null;
     }
 

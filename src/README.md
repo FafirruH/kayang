@@ -1,50 +1,49 @@
-# src/ — struktur namespace (PSR-4)
+# Backend `src/`
 
-Namespace `App` terkait 15 file di root (`src/`), masing-masing class satu file.
+Backend ini memakai PHP Native dengan PostgreSQL melalui PDO; proyek tidak menggunakan Laravel atau framework backend lain. File PHP mengikuti namespace `App\` dan dimuat oleh autoloader sederhana di `bootstrap.php`.
 
-| Level | Total kelas | File contoh |
-|---|---|---|
-| `App` | 15 | `Auth.php`, `Db.php`, `Http.php`, `Config.php` |
-| `App\Controllers` | 7 | `AuthController.php`, `CatalogController.php`, `OrderController.php` |
-| `App\Controllers\Admin` | 7 | `ProductController.php`, `TransactionController.php`, `UserController.php` |
-| `App\Controllers\Order` | 1 | `OrderController.php` |
-| `App\Controllers\Admin\User` | 1 | `UserController.php` |
-| `App\Controllers\Admin\Product` | 1 | `ProductController.php` |
-| `App\Controllers\Admin\Transaction` | 1 | `TransactionController.php` |
-| `App\Controllers\Admin\Supplier` | 1 | `SupplierController.php` |
+## Alur request
 
-## Entry points
+- Apache/Laragon: `public/index.php`
+- Vercel: `api/index.php`
+- Keduanya memuat `src/bootstrap.php`, lalu meneruskan request ke `Kernel` dan `Router`.
+- Daftar endpoint dan role akses didefinisikan di `routes.php`.
+- Controller menangani validasi request, query melalui `Db`, dan respons melalui `Http`.
 
-- **Vercel**: `GET /api/health` → `src/bootstrap.php` → `Kernel::run()` → Router → Controller
-- **Apache/Laragon**: `GET /` → `public/index.php` → yang sama (`Kernel::run()` → Router → Controller)
-- `api/config.php` → konfigurasi WhatsApp (diri sendiri, tidak merambat Controller)
+## Struktur
 
-## Blokir (tidak digabung)
+```text
+src/
+├── Controllers/
+│   ├── Admin/
+│   │   ├── ProductController.php
+│   │   ├── ReportController.php
+│   │   ├── SupplierController.php
+│   │   ├── TransactionController.php
+│   │   └── UserController.php
+│   ├── AuthController.php
+│   ├── CatalogController.php
+│   ├── ImageController.php
+│   └── OrderController.php
+├── Auth.php                 # Sesi dan identitas pengguna
+├── Config.php               # Konfigurasi runtime
+├── Db.php                   # Koneksi PDO dan transaksi database
+├── DbSessionHandler.php     # Penyimpanan sesi di PostgreSQL
+├── Http.php                 # Request, respons JSON, CORS, dan pagination
+├── HttpException.php        # Error HTTP terstruktur
+├── Input.php                # Validasi input
+├── Kernel.php               # Bootstrap dan dispatch request
+├── ProductFilter.php        # Pencarian/filter katalog dan stok
+├── RateLimiter.php          # Pembatasan request autentikasi
+├── Router.php               # Pencocokan route
+├── Transactions.php         # Operasi dan query transaksi
+├── Wa.php                   # Format pesan/URL WhatsApp
+├── bootstrap.php            # Autoloader dan konfigurasi awal
+└── routes.php               # Definisi endpoint dan role akses
+```
 
-Kelas berikut sangat sering dirujuk; rename menyebabkan pengerusak 10+ file:
+## Database
 
-| Kelas | Referensi | File yang terpengaruh |
-|---|---|---|
-| **Auth** | 4 file lain | AuthController, Kernel, Auth.php sendiri |
-| **Http** | 13 file lain | Http.php, semua Controller |
-| **Db** | 15 file lain | semua Controller, Kernel |
-| **HttpException** | 17 file lain | semua penangan error |
-| **Input** | 7 file lain | AuthController, UserController, transaksi & dsb |
-| **Router** | 3 file lain | AuthController, Kernel, Transaksi |
-| **Transactions** | 5 file lain | Transaksi, Controller Admin |
+Skema PostgreSQL, trigger, fungsi, dan view bootstrap berada di `sql/bengkel.sql`. Migrasi untuk database yang sudah ada berada di `sql/migrations/`. Query aplikasi menggunakan `App\Db`; operasi yang perlu atomik dibungkus dengan `Db::tx()`.
 
-## Rekomendasi dokumentasi tambahan
-
-Tambah komentar 1 baris di kepala file berikut (tidak mengubah nama):
-
-- `src/Config.php` → `// Runtime config storage (App\Config::load())`
-- `src/Http.php` → `// HTTP client & helper (App\Http::cors(), json(), error())`
-- `src/Wa.php` → `// WhatsApp utility (orderText, normalizePhone, url)`
-- `src/Router.php` → `// Dispatch request ke Controller`
-- `src/Kernel.php` → `// Bootstrap Laravel tanpa framework`
-
-Sisa file lainnya sudah jelas fungsinya (Auth mengelola session, Db mengelola query, dll).
-
----
-
-*Struktur ini mengikuti konvensi PSR-4: folder = namespace. File satu kelas per file.*
+Untuk konfigurasi database dan langkah instalasi, lihat [README proyek](../README.md).

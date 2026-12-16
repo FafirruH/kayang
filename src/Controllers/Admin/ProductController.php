@@ -12,7 +12,7 @@ use App\Transactions;
 
 final class ProductController
 {
-    private const LIST_COLS = 'product_id, kode_barang, nama_barang, jenis_barang, merk, harga_beli, harga_jual,
+    private const LIST_COLS = 'product_id, kode_barang, nama_barang, category_id, category_name, jenis_barang, merk, harga_beli, harga_jual,
         stok, tertahan, tersedia, stok_minimal, status_stok, aktif,
         (SELECT p.gambar FROM products p WHERE p.id = v_stok_barang.product_id) AS gambar';
 
@@ -28,6 +28,13 @@ final class ProductController
             $args + ['lim' => $per, 'off' => $off]
         );
         Http::ok($rows, Http::meta($page, $per, $total));
+    }
+
+    public static function categories(): void
+    {
+        Http::ok(Db::all(
+            'SELECT id, name FROM categories ORDER BY LOWER(TRIM(name)), id'
+        ));
     }
 
     public static function show(array $params): void
@@ -46,12 +53,18 @@ final class ProductController
 
     public static function create(): void
     {
-        $in    = new Input(Http::body());
-        $nama  = $in->str('nama_barang', 2, 100);
-        $jenis = $in->str('jenis_barang', 2, 30);
-        $merk  = $in->str('merk', 1, 50, false);
-        $jual  = $in->int('harga_jual_default', 0, 2000000000, false) ?? 0;
-        $min   = $in->int('stok_minimal', 0, 1000000, false) ?? 5;
+        $in           = new Input(Http::body());
+        $nama         = $in->str('nama_barang', 2, 100);
+        $categoryId   = $in->int('category_id', 1, 2000000000, false);
+        $newCategory  = $in->str('new_category', 2, 100, false);
+        $merk         = $in->str('merk', 1, 50, false);
+        $jual         = $in->int('harga_jual_default', 0, 2000000000, false) ?? 0;
+        $min          = $in->int('stok_minimal', 0, 1000000, false) ?? 5;
+        if ($categoryId !== null && $newCategory !== null) {
+            $in->error('new_category', 'Pilih kategori yang ada atau masukkan kategori baru, bukan keduanya.');
+        } elseif ($categoryId === null && $newCategory === null) {
+            $in->error('category_id', 'Pilih kategori atau masukkan kategori baru.');
+        }
         foreach (['stok_awal', 'supplier_id', 'harga_beli_default'] as $field) {
             if ($in->has($field)) {
                 $in->error($field, 'Stok dan harga beli dicatat melalui transaksi Barang Masuk');
@@ -59,7 +72,7 @@ final class ProductController
         }
         $in->check();
 
-        $id = Db::tx(static function () use ($nama, $jenis, $merk, $jual, $min): int {
+        $id = Db::tx(static function () use ($nama, $categoryId, $newCategory, $merk, $jual, $min): int {
             $id = (int) Db::val("SELECT nextval(pg_get_serial_sequence('products', 'id'))");
             $baseCode = 'BRG-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
             $code = $baseCode;
@@ -68,11 +81,12 @@ final class ProductController
                 $code = $baseCode . '-' . $suffix++;
             }
 
+            $resolvedCategoryId = self::resolveCategoryId($categoryId, $newCategory);
             Db::exec(
-                'INSERT INTO products (id, kode_barang, nama_barang, jenis_barang, merk,
+                'INSERT INTO products (id, kode_barang, nama_barang, category_id, merk,
                                        harga_jual_default, stok_minimal)
-                 VALUES (:id, :k, :n, :j, :m, :h, :s)',
-                ['id' => $id, 'k' => $code, 'n' => $nama, 'j' => $jenis, 'm' => $merk,
+                 VALUES (:id, :k, :n, :category_id, :m, :h, :s)',
+                ['id' => $id, 'k' => $code, 'n' => $nama, 'category_id' => $resolvedCategoryId, 'm' => $merk,
                  'h' => $jual, 's' => $min]
             );
             return $id;
@@ -91,10 +105,14 @@ final class ProductController
         }
 
         $f = [];
+        $categoryWasProvided = $in->has('category_id');
+        $categoryId = $in->int('category_id', 1, 2000000000, false);
+        $newCategory = $in->str('new_category', 2, 100, false);
+        if ($categoryId !== null && $newCategory !== null) {
+            $in->error('new_category', 'Pilih kategori yang ada atau masukkan kategori baru, bukan keduanya.');
+        }
         $v = $in->str('nama_barang', 2, 100, false);
         if ($v !== null) { $f['nama_barang'] = $v; }
-        $v = $in->str('jenis_barang', 2, 30, false);
-        if ($v !== null) { $f['jenis_barang'] = $v; }
         $v = $in->str('merk', 1, 50, false);
         if ($v !== null) { $f['merk'] = $v; }
         elseif ($in->has('merk') && is_string($in->raw('merk')) && trim($in->raw('merk')) === '') { $f['merk'] = null; }
@@ -106,16 +124,41 @@ final class ProductController
         if ($b !== null) { $f['aktif'] = Db::bool($b); }
         $in->check();
 
-        if (!$f) {
+        $categoryWasProvided = $categoryWasProvided || $newCategory !== null;
+        if (!$f && !$categoryWasProvided) {
             throw new HttpException('Tidak ada data yang diubah', 422);
         }
 
-        $set = implode(', ', array_map(static fn(string $k): string => "$k = :$k", array_keys($f)));
-        $n = Db::exec("UPDATE products SET $set, diperbarui_pada = now() WHERE id = :id", $f + ['id' => $params['id']]);
-        if ($n === 0) {
-            throw new HttpException('Barang tidak ditemukan', 404);
-        }
+        Db::tx(static function () use ($f, $categoryWasProvided, $categoryId, $newCategory, $params): void {
+            if ($categoryWasProvided) {
+                $f['category_id'] = self::resolveCategoryId($categoryId, $newCategory);
+            }
+            $set = implode(', ', array_map(static fn(string $k): string => "$k = :$k", array_keys($f)));
+            $n = Db::exec("UPDATE products SET $set, diperbarui_pada = now() WHERE id = :id", $f + ['id' => $params['id']]);
+            if ($n === 0) {
+                throw new HttpException('Barang tidak ditemukan', 404);
+            }
+        });
         self::show($params);
+    }
+
+    private static function resolveCategoryId(?int $categoryId, ?string $newCategory): ?int
+    {
+        if ($newCategory !== null) {
+            return (int) Db::val(
+                'INSERT INTO categories (name) VALUES (:name)
+                 ON CONFLICT ((LOWER(TRIM(name)))) DO UPDATE SET name = categories.name
+                 RETURNING id',
+                ['name' => $newCategory]
+            );
+        }
+        if ($categoryId === null) {
+            return null;
+        }
+        if (Db::val('SELECT 1 FROM categories WHERE id = :id', ['id' => $categoryId]) === null) {
+            throw new HttpException('Data tidak valid', 422, ['category_id' => 'Kategori tidak ditemukan.']);
+        }
+        return $categoryId;
     }
 
     public static function destroy(array $params): void
