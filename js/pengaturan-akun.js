@@ -44,7 +44,7 @@
     { name: "username", required: true,
       validate: function (v) { return SLValidate.isUsername(v.trim()) ? "" : SLValidate.messages.username; } },
     { name: "nama_lengkap", required: true,
-      validate: function (v) { return SLValidate.isName(v.trim(), 2, 100) ? "" : SLValidate.messages.nama; } },
+      validate: function (v) { return SLValidate.isName(v.trim(), 3, 100) ? "" : SLValidate.messages.nama; } },
     { name: "no_telepon", required: true, digitOnly: true,
       validate: function (v) { return SLValidate.isCustomerPhone(v.trim()) ? "" : SLValidate.messages.customerPhone; } },
     { name: "alamat",
