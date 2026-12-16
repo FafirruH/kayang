@@ -3,7 +3,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 .container { width: 100%; max-width: none; padding-left: var(--client-gutter); padding-right: var(--client-gutter); }
 main { min-width: 0; }
 
-.site-header { position: relative; z-index: 50; height: auto; min-height: var(--header-height); }
+.site-header { position: sticky; top: 0; z-index: 50; height: auto; min-height: var(--header-height); }
 .site-header__inner { min-height: var(--header-height); height: auto; gap: 20px; }
 .site-header .brand { flex: 0 0 auto; min-width: 0; }
 .site-header .site-nav { display: flex; align-items: center; gap: 14px; margin-left: auto; min-width: 0; }

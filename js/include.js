@@ -29,6 +29,12 @@
     });
   }
 
+  function hideSelfLinkedEmergency() {
+    var page = document.body.getAttribute("data-page");
+    if (page !== "panggilan") return;
+    document.querySelectorAll(".btn-emergency").forEach(function (el) { el.remove(); });
+  }
+
   function setHidden(selector, hidden) {
     document.querySelectorAll(selector).forEach(function (el) { el.hidden = hidden; });
   }
@@ -206,6 +212,7 @@
     var slots = document.querySelectorAll("[data-include]");
     Promise.all(Array.prototype.map.call(slots, loadPartial)).then(function () {
       markActiveNav();
+      hideSelfLinkedEmergency();
       applyAuthState();
       bindLogout();
       bindProfilePanel();
