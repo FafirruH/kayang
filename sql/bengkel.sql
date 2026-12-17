@@ -4,13 +4,11 @@
 SET TIME ZONE 'Asia/Jakarta';
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-DROP VIEW     IF EXISTS v_laporan_laba_rugi, v_laporan_adj_out, v_kartu_stok, v_transaksi_header, v_stok_barang CASCADE;
+DROP VIEW     IF EXISTS v_laporan_laba_rugi, v_kartu_stok, v_transaksi_header, v_stok_barang CASCADE;
 DROP TABLE    IF EXISTS product_images, rate_limit_hits, app_settings, app_sessions,
                                 transaction_detail_costs, inventory_batches, transaction_details, transactions,
                                 products, categories, suppliers, users CASCADE;
 DROP SEQUENCE IF EXISTS seq_faktur_out, seq_faktur_in, seq_faktur_adj;
-DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer, integer);
-DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer);
 DROP FUNCTION IF EXISTS expire_pending();
 DROP FUNCTION IF EXISTS fn_transaksi_awal();
 DROP FUNCTION IF EXISTS fn_transaksi_pencatat_valid();
@@ -587,30 +585,6 @@ SELECT bulan,
 FROM per_transaksi
 GROUP BY bulan;
 
-CREATE VIEW v_laporan_adj_out AS
-WITH detail AS (
-  SELECT id_transaksi, SUM(jumlah) AS jumlah_barang
-    FROM transaction_details
-   GROUP BY id_transaksi
-),
-biaya AS (
-  SELECT id_transaksi,
-         SUM(jumlah::bigint * harga_modal_satuan) AS nilai_biaya_fifo
-    FROM transaction_detail_costs
-   GROUP BY id_transaksi
-)
-SELECT t.id                            AS transaction_id,
-       t.no_faktur,
-       t.selesai_pada                  AS completed_at,
-       t.catatan,
-       COALESCE(d.jumlah_barang, 0)    AS jumlah_barang,
-       COALESCE(b.nilai_biaya_fifo, 0) AS nilai_biaya_fifo
-FROM transactions t
-LEFT JOIN detail d ON d.id_transaksi = t.id
-LEFT JOIN biaya b  ON b.id_transaksi = t.id
-WHERE t.tipe_transaksi = 'ADJ_OUT'
-  AND t.status = 'COMPLETED';
-
 CREATE FUNCTION expire_pending() RETURNS INTEGER
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -623,44 +597,6 @@ BEGIN
      AND kedaluwarsa_pada < now();
   GET DIAGNOSTICS v_n = ROW_COUNT;
   RETURN v_n;
-END $$;
-
-CREATE FUNCTION buat_penjualan(
-  p_dicatat_oleh   INTEGER,
-  p_items          JSONB,
-  p_id_pelanggan   INTEGER DEFAULT NULL,
-  p_nama_pelanggan TEXT    DEFAULT NULL,
-  p_jam_tahan      INTEGER DEFAULT 24
-) RETURNS TABLE (o_id INTEGER, o_no_faktur TEXT, o_kedaluwarsa_pada TIMESTAMPTZ, o_total BIGINT)
-LANGUAGE plpgsql AS $$
-DECLARE
-  v_id       INTEGER;
-  v_no       TEXT;
-  v_exp      TIMESTAMPTZ;
-  v_subtotal BIGINT;
-BEGIN
-  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
-    RAISE EXCEPTION 'Keranjang kosong' USING ERRCODE = 'invalid_parameter_value';
-  END IF;
-
-  INSERT INTO transactions (tipe_transaksi, id_pelanggan, nama_pelanggan, dicatat_oleh, kedaluwarsa_pada)
-  VALUES ('OUT', p_id_pelanggan, p_nama_pelanggan, p_dicatat_oleh,
-          now() + make_interval(hours => p_jam_tahan))
-  RETURNING id, no_faktur, kedaluwarsa_pada INTO v_id, v_no, v_exp;
-
-  INSERT INTO transaction_details (id_transaksi, id_barang, jumlah, harga_satuan_real)
-  SELECT v_id,
-         (e ->> 'id_barang')::integer,
-         SUM((e ->> 'jumlah')::integer),
-         MAX((e ->> 'harga')::integer)
-    FROM jsonb_array_elements(p_items) AS e
-   GROUP BY (e ->> 'id_barang')::integer
-   ORDER BY (e ->> 'id_barang')::integer;
-
-  SELECT SUM(subtotal) INTO v_subtotal
-    FROM transaction_details WHERE id_transaksi = v_id;
-
-  RETURN QUERY SELECT v_id, v_no, v_exp, v_subtotal;
 END $$;
 
 DO $$
